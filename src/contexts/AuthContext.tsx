@@ -25,49 +25,68 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   async function loadProfile(userId: string) {
-    // Fetch profile first — avoids FK join issues when school_id is null (superadmin)
-    const { data: profileData, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
-
-    if (error || !profileData) {
-      setProfile(null);
-      setSchool(null);
-      return;
-    }
-
-    setProfile(profileData as Profile);
-
-    // Only fetch school if the profile has one
-    if (profileData.school_id) {
-      const { data: schoolData } = await supabase
-        .from('schools')
+    try {
+      const { data: profileData, error } = await supabase
+        .from('profiles')
         .select('*')
-        .eq('id', profileData.school_id)
+        .eq('id', userId)
         .maybeSingle();
-      setSchool(schoolData ?? null);
-    } else {
+
+      if (error) throw error;
+
+      if (!profileData) {
+        setProfile(null);
+        setSchool(null);
+        return;
+      }
+
+      setProfile(profileData as Profile);
+
+      if (profileData.school_id) {
+        const { data: schoolData } = await supabase
+          .from('schools')
+          .select('*')
+          .eq('id', profileData.school_id)
+          .maybeSingle();
+        setSchool(schoolData ?? null);
+      } else {
+        setSchool(null);
+      }
+    } catch (err) {
+      console.error('Failed to load profile:', err);
+      setProfile(null);
       setSchool(null);
     }
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    // 1. Initial session check
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) loadProfile(session.user.id);
+
+      // CRITICAL FIX: Await the profile load BEFORE setting loading to false
+      if (session?.user) {
+        await loadProfile(session.user.id);
+      }
+
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    // 2. Auth state change listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
+
       if (session?.user) {
-        (async () => { await loadProfile(session.user.id); })();
+        (async () => {
+          await loadProfile(session.user.id);
+          setLoading(false);
+        })();
       } else {
         setProfile(null);
+        setSchool(null);
+        setLoading(false);
       }
     });
 
