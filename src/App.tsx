@@ -17,10 +17,9 @@ import AdminResults from './pages/admin/AdminResults';
 import AdminTeachers from './pages/admin/AdminTeachers';
 import SuperAdminDashboard from './pages/superadmin/SuperAdminDashboard';
 
-function AdminRoute({ children }: { children: React.ReactNode }) {
+export function AdminRoute({ children }: { children: React.ReactNode }) {
   const { profile, loading } = useAuth();
 
-  // Step 1: wait ONLY for loading
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -29,12 +28,11 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Step 2: if profile still missing, DO NOT BLOCK
+  // SECURITY FIX: If no profile, redirect to login instead of hanging
   if (!profile) {
-    return <div className="p-6 text-gray-400">Preparing profile...</div>;
+    return <Navigate to="/login" replace />;
   }
 
-  // Step 3: role check
   if (profile.role !== 'admin' && profile.role !== 'super_admin') {
     return <Navigate to="/" replace />;
   }
@@ -42,17 +40,28 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function SuperAdminRoute({ children }: { children: React.ReactNode }) {
+export function SuperAdminRoute({ children }: { children: React.ReactNode }) {
   const { profile, loading } = useAuth();
-  if (loading) return null;
-  if (profile && profile.role !== 'super_admin') return <Navigate to="/" replace />;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // SECURITY FIX: Explicitly deny if profile is missing OR role is not super_admin.
+  if (!profile || profile.role !== 'super_admin') {
+    return <Navigate to="/" replace />;
+  }
+
   return <>{children}</>;
 }
 
 function ProtectedRoutes() {
   const { user, profile, loading } = useAuth();
 
-  // Step 1: wait for auth loading ONLY
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -64,21 +73,15 @@ function ProtectedRoutes() {
     );
   }
 
-  // Step 2: if no user → login
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  // Step 3: if profile still loading → DON'T BLOCK
+  // SECURITY FIX: If profile fails to load, redirect to login instead of hanging
   if (!profile) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-gray-400">
-        Preparing profile...
-      </div>
-    );
+    return <Navigate to="/login" replace />;
   }
 
-  // Step 4: approval check
   if (
     profile.role === 'admin' &&
     (profile.approval_status === 'pending' || profile.approval_status === 'rejected')
@@ -110,6 +113,7 @@ function ProtectedRoutes() {
     </Layout>
   );
 }
+
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return null;
