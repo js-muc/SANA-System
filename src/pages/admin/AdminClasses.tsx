@@ -163,11 +163,10 @@ export default function AdminClasses() {
 
       {/* Flash */}
       {flash && (
-        <div className={`flex items-center gap-2.5 mb-5 px-4 py-3 rounded-xl border text-sm font-medium ${
-          flash.type === 'success'
+        <div className={`flex items-center gap-2.5 mb-5 px-4 py-3 rounded-xl border text-sm font-medium ${flash.type === 'success'
             ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
             : 'bg-red-50 border-red-200 text-red-600'
-        }`}>
+          }`}>
           {flash.type === 'success'
             ? <CheckCircle className="w-4 h-4 shrink-0" />
             : <AlertCircle className="w-4 h-4 shrink-0" />}
@@ -259,7 +258,6 @@ export default function AdminClasses() {
                   {levelClasses.map(cls => {
                     const teacher = getTeacher(cls.teacher_id);
                     const isAssigning = assigningClassId === cls.id;
-                    const studentCountForClass = 0; // Would need extra query; keep lightweight
 
                     return (
                       <div key={cls.id} className="px-5 py-4 group hover:bg-slate-50/60 transition">
@@ -282,11 +280,10 @@ export default function AdminClasses() {
                                   setAssigningClassId(cls.id);
                                   setAssigningTeacherId(cls.teacher_id ?? '');
                                 }}
-                                className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition ${
-                                  teacher
+                                className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition ${teacher
                                     ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
                                     : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                }`}
+                                  }`}
                               >
                                 {teacher
                                   ? <><div className="w-4 h-4 rounded-full bg-blue-200 flex items-center justify-center text-[10px] font-bold text-blue-800">{teacher.name.charAt(0)}</div>{teacher.name}</>

@@ -16,7 +16,7 @@ import {
 import {
   Brain, Search, Sparkles, Save, TrendingUp, TrendingDown,
   Minus, AlertTriangle, CheckCircle2, BookOpen, Layers, Atom,
-  User, RotateCcw, ChevronRight, ChevronDown, Mail, Info,
+  User, RotateCcw, ChevronRight, Mail, Info,
   History, FileText, BadgeCheck, ArrowRight,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -24,7 +24,7 @@ import type {
   Student, Subject, Strand, SubStrand, CompetencyAssessment,
 } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
-import { getCBCLevel, getCBCColor } from '../lib/riskEngine';
+import { getCBCLevel } from '../lib/riskEngine';
 import { generateComment, generateTrendInsight } from '../lib/aiClient';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -34,9 +34,9 @@ type Term = typeof TERMS[number];
 
 const CBC_META = {
   EE: { label: 'Exceeding Expectations', short: 'Exceeding', color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-  ME: { label: 'Meeting Expectations',   short: 'Meeting',   color: 'bg-blue-100 text-blue-800 border-blue-200' },
+  ME: { label: 'Meeting Expectations', short: 'Meeting', color: 'bg-blue-100 text-blue-800 border-blue-200' },
   AE: { label: 'Approaching Expectations', short: 'Approaching', color: 'bg-amber-100 text-amber-800 border-amber-200' },
-  BE: { label: 'Below Expectations',     short: 'Below',     color: 'bg-red-100 text-red-800 border-red-200' },
+  BE: { label: 'Below Expectations', short: 'Below', color: 'bg-red-100 text-red-800 border-red-200' },
 } as const;
 
 type CBCLevel = 'EE' | 'ME' | 'AE' | 'BE';
@@ -72,7 +72,7 @@ function CBCBadge({ level }: { level: CBCLevel }) {
 // ── Panel wrapper ─────────────────────────────────────────────────────────────
 
 function Panel({
-  step, totalSteps, label, icon: Icon, selected, onReset, locked, children,
+  step, label, icon: Icon, selected, onReset, locked, children,
 }: {
   step: number;
   totalSteps: number;
@@ -87,16 +87,14 @@ function Panel({
   const isActive = !locked && !isDone;
 
   return (
-    <div className={`rounded-2xl border transition-all ${
-      isDone ? 'bg-white border-blue-100' :
-      isActive ? 'bg-white border-blue-200 shadow-sm' :
-      'bg-slate-50 border-slate-100 opacity-60 pointer-events-none'
-    }`}>
+    <div className={`rounded-2xl border transition-all ${isDone ? 'bg-white border-blue-100' :
+        isActive ? 'bg-white border-blue-200 shadow-sm' :
+          'bg-slate-50 border-slate-100 opacity-60 pointer-events-none'
+      }`}>
       <div className="flex items-center gap-3 px-4 py-3.5">
         {/* Step indicator */}
-        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
-          isDone ? 'bg-blue-600 text-white' : isActive ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-400'
-        }`}>
+        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${isDone ? 'bg-blue-600 text-white' : isActive ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-400'
+          }`}>
           {isDone ? <CheckCircle2 className="w-4 h-4" /> : step}
         </div>
 
@@ -465,11 +463,10 @@ export default function StudentProgress() {
         {isReadyToAssess && priorAssessments.length > 0 && (
           <button
             onClick={() => setShowHistory(h => !h)}
-            className={`flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl border transition ${
-              showHistory
+            className={`flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl border transition ${showHistory
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
-            }`}
+              }`}
           >
             <History className="w-4 h-4" />
             View History ({priorAssessments.length})
@@ -669,9 +666,8 @@ export default function StudentProgress() {
                     {priorAssessments.map(a => (
                       <div
                         key={a.id}
-                        className={`flex flex-col items-center px-5 py-3 rounded-xl border text-center min-w-[80px] transition ${
-                          a.term === term ? 'border-blue-300 bg-blue-50 shadow-sm' : 'border-slate-100 bg-slate-50'
-                        }`}
+                        className={`flex flex-col items-center px-5 py-3 rounded-xl border text-center min-w-[80px] transition ${a.term === term ? 'border-blue-300 bg-blue-50 shadow-sm' : 'border-slate-100 bg-slate-50'
+                          }`}
                       >
                         <span className="text-[10px] font-semibold text-slate-500 uppercase">{a.term}</span>
                         <span className="text-2xl font-bold text-slate-900 mt-1">{a.score}%</span>
@@ -741,9 +737,8 @@ export default function StudentProgress() {
                       <button
                         key={t}
                         onClick={() => setTerm(t)}
-                        className={`text-xs font-semibold px-3.5 py-1.5 rounded-lg transition ${
-                          term === t ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                        }`}
+                        className={`text-xs font-semibold px-3.5 py-1.5 rounded-lg transition ${term === t ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                          }`}
                       >{t}</button>
                     ))}
                   </div>
@@ -780,11 +775,10 @@ export default function StudentProgress() {
                           <button
                             key={level}
                             onClick={() => setCbcLevel(level)}
-                            className={`text-xs font-bold py-3 px-2 rounded-xl border-2 transition text-center ${
-                              cbcLevel === level
+                            className={`text-xs font-bold py-3 px-2 rounded-xl border-2 transition text-center ${cbcLevel === level
                                 ? CBC_META[level].color
                                 : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300'
-                            }`}
+                              }`}
                           >
                             <span className="block text-sm font-black">{level}</span>
                             <span className="block font-medium mt-0.5 text-[10px]">{CBC_META[level].short}</span>
@@ -905,11 +899,10 @@ export default function StudentProgress() {
                           onClick={handleNotifyParent}
                           disabled={parentNotified}
                           title={!student?.parent_email ? 'No parent email on file' : ''}
-                          className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl border transition ${
-                            parentNotified
+                          className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl border transition ${parentNotified
                               ? 'border-emerald-200 text-emerald-600 bg-emerald-50 cursor-default'
                               : 'border-amber-200 text-amber-700 hover:bg-amber-50'
-                          }`}
+                            }`}
                         >
                           <Mail className="w-4 h-4" />
                           {parentNotified ? 'Notified' : 'Notify Parent'}

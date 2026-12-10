@@ -7,22 +7,6 @@ import { supabase } from '../../lib/supabase';
 import type { Level, Subject, LevelSubject } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 
-const LEVEL_META: Record<string, { icon: React.ElementType; color: string; bg: string; border: string; description: string }> = {
-  Primary: {
-    icon: BookOpen,
-    color: 'text-emerald-600',
-    bg: 'bg-emerald-50',
-    border: 'border-emerald-200',
-    description: 'Grades 1–6 core subjects',
-  },
-  'Junior Secondary': {
-    icon: Layers,
-    color: 'text-blue-600',
-    bg: 'bg-blue-50',
-    border: 'border-blue-200',
-    description: 'Grades 7–9 subjects',
-  },
-};
 
 const PATHWAY_META: Record<string, { icon: React.ElementType; color: string; bg: string; border: string; accent: string }> = {
   STEM: {
@@ -67,25 +51,25 @@ export default function AdminLevels() {
 
   async function load() {
     const [levelsRes, subjectsRes, lsRes] = await Promise.all([
-  supabase.from('levels')
-    .select('*')
-    .order('sort_order'),
+      supabase.from('levels')
+        .select('*')
+        .order('sort_order'),
 
-  supabase.from('subjects')
-    .select('*')
-    .eq('school_id', schoolId!)
-    .order('name'),
+      supabase.from('subjects')
+        .select('*')
+        .eq('school_id', schoolId!)
+        .order('name'),
 
-  supabase.from('level_subjects')
-    .select('*')
-]);
+      supabase.from('level_subjects')
+        .select('*')
+    ]);
 
-// ✅ Debug logs (safe)
-console.log("SCHOOL ID USED:", schoolId);
-console.log("LEVELS RESPONSE:", levelsRes);
-console.log("LEVELS ERROR:", levelsRes.error);
-      
-  
+    // ✅ Debug logs (safe)
+    console.log("SCHOOL ID USED:", schoolId);
+    console.log("LEVELS RESPONSE:", levelsRes);
+    console.log("LEVELS ERROR:", levelsRes.error);
+
+
     const levelList = levelsRes.data ?? [];
     console.log("LEVELS FROM DB:", levelList);
     setLevels(levelList);
@@ -123,9 +107,9 @@ console.log("LEVELS ERROR:", levelsRes.error);
     setSuccess('');
 
     // ✅ ADD THIS BLOCK HERE
-  const { data: userData } = await supabase.auth.getUser();
-  console.log("CURRENT USER:", userData);
-  console.log("SCHOOL ID:", schoolId);
+    const { data: userData } = await supabase.auth.getUser();
+    console.log("CURRENT USER:", userData);
+    console.log("SCHOOL ID:", schoolId);
 
     const currentForLevel = levelSubjects.filter(ls => ls.level_id === selectedLevelId);
     const currentIds = new Set(currentForLevel.map(ls => ls.subject_id));
@@ -249,11 +233,10 @@ console.log("LEVELS ERROR:", levelsRes.error);
                     <button
                       key={level.id}
                       onClick={() => selectLevel(level.id)}
-                      className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition group ${
-                        selectedLevelId === level.id
+                      className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition group ${selectedLevelId === level.id
                           ? `${meta.bg} border-l-4 ${meta.border.replace('border-', 'border-l-')}`
                           : 'hover:bg-slate-50'
-                      }`}
+                        }`}
                     >
                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${meta.bg}`}>
                         <Icon className={`w-4 h-4 ${meta.color}`} />
@@ -315,15 +298,13 @@ console.log("LEVELS ERROR:", levelsRes.error);
                       return (
                         <label
                           key={sub.id}
-                          className={`flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all select-none ${
-                            checked
+                          className={`flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all select-none ${checked
                               ? 'bg-blue-50 border-blue-300 shadow-sm'
                               : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-white'
-                          }`}
+                            }`}
                         >
-                          <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all ${
-                            checked ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'
-                          }`}>
+                          <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all ${checked ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'
+                            }`}>
                             {checked && <CheckCircle className="w-3 h-3 text-white" />}
                           </div>
                           <input
@@ -372,11 +353,10 @@ console.log("LEVELS ERROR:", levelsRes.error);
               <button
                 key={level.id}
                 onClick={() => selectLevel(level.id)}
-                className={`text-left p-4 rounded-xl border transition-all ${
-                  selectedLevelId === level.id
+                className={`text-left p-4 rounded-xl border transition-all ${selectedLevelId === level.id
                     ? 'border-blue-300 bg-blue-50 shadow-sm'
                     : 'border-slate-100 bg-white hover:border-slate-200 shadow-sm'
-                }`}
+                  }`}
               >
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide truncate mb-1">
                   {displayName}
@@ -393,7 +373,7 @@ console.log("LEVELS ERROR:", levelsRes.error);
 }
 
 function LevelCard({
-  level, selected, subjectCount, onClick,
+  selected, subjectCount, onClick,
   icon: Icon, colorClass, bgClass, borderClass, label, sublabel,
 }: {
   level: Level; selected: boolean; subjectCount: number; onClick: () => void;
@@ -403,9 +383,8 @@ function LevelCard({
   return (
     <button
       onClick={onClick}
-      className={`w-full flex items-center gap-4 p-4 rounded-2xl border text-left transition-all shadow-sm ${
-        selected ? `${bgClass} ${borderClass}` : 'bg-white border-slate-100 hover:border-slate-200'
-      }`}
+      className={`w-full flex items-center gap-4 p-4 rounded-2xl border text-left transition-all shadow-sm ${selected ? `${bgClass} ${borderClass}` : 'bg-white border-slate-100 hover:border-slate-200'
+        }`}
     >
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${bgClass}`}>
         <Icon className={`w-5 h-5 ${colorClass}`} />

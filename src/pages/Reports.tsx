@@ -60,7 +60,7 @@ tr:nth-child(even) td { background:#fafafa; }
 `;
 
 export default function Reports() {
-  const { user, profile, school } = useAuth();
+  const { user, school } = useAuth();
 
   const [students, setStudents] = useState<Student[]>([]);
   const [scores, setScores] = useState<Score[]>([]);
