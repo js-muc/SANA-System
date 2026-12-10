@@ -141,17 +141,17 @@ export default function Dashboard() {
 
   const stats = isAdmin
     ? [
-        { label: 'Total Students', value: students.length, icon: Users, iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
-        { label: 'Total Classes', value: classCount, icon: GraduationCap, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
-        { label: 'Active Teachers', value: teachers.length, icon: UserCog, iconBg: 'bg-slate-100', iconColor: 'text-slate-600' },
-        { label: 'School Average', value: `${overallAvg}%`, icon: TrendingUp, iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
-      ]
+      { label: 'Total Students', value: students.length, icon: Users, iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
+      { label: 'Total Classes', value: classCount, icon: GraduationCap, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
+      { label: 'Active Teachers', value: teachers.length, icon: UserCog, iconBg: 'bg-slate-100', iconColor: 'text-slate-600' },
+      { label: 'School Average', value: `${overallAvg}%`, icon: TrendingUp, iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
+    ]
     : [
-        { label: 'Total Students', value: students.length, icon: Users, iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
-        { label: 'Class Average', value: `${overallAvg}%`, icon: TrendingUp, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
-        { label: 'At Risk', value: atRiskStudents.length, icon: AlertTriangle, iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
-        { label: 'Critical', value: criticalStudents.length, icon: XCircle, iconBg: 'bg-red-100', iconColor: 'text-red-600' },
-      ];
+      { label: 'Total Students', value: students.length, icon: Users, iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
+      { label: 'Class Average', value: `${overallAvg}%`, icon: TrendingUp, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
+      { label: 'At Risk', value: atRiskStudents.length, icon: AlertTriangle, iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
+      { label: 'Critical', value: criticalStudents.length, icon: XCircle, iconBg: 'bg-red-100', iconColor: 'text-red-600' },
+    ];
 
   if (loading) {
     return (
@@ -189,10 +189,10 @@ export default function Dashboard() {
             {isAdmin
               ? `Monitoring ${students.length} students across ${classCount} classes and ${teachers.length} teachers.`
               : criticalStudents.length > 0
-              ? `${criticalStudents.length} student${criticalStudents.length > 1 ? 's' : ''} need${criticalStudents.length === 1 ? 's' : ''} your immediate attention.`
-              : students.length === 0
-              ? 'Start by adding students and entering scores.'
-              : 'All students are within acceptable performance ranges.'}
+                ? `${criticalStudents.length} student${criticalStudents.length > 1 ? 's' : ''} need${criticalStudents.length === 1 ? 's' : ''} your immediate attention.`
+                : students.length === 0
+                  ? 'Start by adding students and entering scores.'
+                  : 'All students are within acceptable performance ranges.'}
           </p>
         </div>
         {!isAdmin && (
@@ -276,10 +276,6 @@ export default function Dashboard() {
             {levels.map(level => {
               const levelClasses = classes.filter(c => c.level_id === level.id);
               const assignedClasses = levelClasses.filter(c => !!c.teacher_id);
-              const levelStudents = students.filter(s => {
-                const cls = classes.find(c => c.id === (s as any).class?.id);
-                return cls?.level_id === level.id;
-              });
               const displayName = level.pathway ? level.pathway : level.name;
               return (
                 <button
@@ -472,10 +468,10 @@ function SuperAdminSummary({ navigate }: { navigate: (path: string) => void }) {
       {/* System stats — no student data */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
         {[
-          { label: 'Registered Schools', value: schoolCount, icon: Building2,     bg: 'bg-blue-50',    color: 'text-blue-600' },
-          { label: 'School Admins',      value: adminCount,  icon: UserCog,       bg: 'bg-slate-50',   color: 'text-slate-600' },
-          { label: 'Teachers',           value: teacherCount,icon: Users,         bg: 'bg-emerald-50', color: 'text-emerald-600' },
-          { label: 'Pending Approvals',  value: pendingCount,icon: AlertTriangle, bg: 'bg-amber-50',   color: 'text-amber-600' },
+          { label: 'Registered Schools', value: schoolCount, icon: Building2, bg: 'bg-blue-50', color: 'text-blue-600' },
+          { label: 'School Admins', value: adminCount, icon: UserCog, bg: 'bg-slate-50', color: 'text-slate-600' },
+          { label: 'Teachers', value: teacherCount, icon: Users, bg: 'bg-emerald-50', color: 'text-emerald-600' },
+          { label: 'Pending Approvals', value: pendingCount, icon: AlertTriangle, bg: 'bg-amber-50', color: 'text-amber-600' },
         ].map(stat => {
           const Icon = stat.icon;
           return (

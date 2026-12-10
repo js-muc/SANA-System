@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart2, Filter, Search, X, TrendingUp, FileText, BookOpen, GraduationCap } from 'lucide-react';
+import { BarChart2, Filter, Search, X, TrendingUp, FileText, BookOpen } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Score, Profile, Class, Subject, Level } from '../../lib/supabase';
 import { getCBCColor, getCBCLevel, getCBCSubLevel } from '../../lib/riskEngine';
@@ -39,101 +39,101 @@ export default function AdminResults() {
 
   console.log("STUDENTS:", students);
 
-useEffect(() => {
-  if (!profile?.school_id) {
-    console.log("⏳ Waiting for profile...");
-    return;
-  }
-
-  console.log("AUTH READY ✅", profile.school_id);
-  load();
-}, [profile?.school_id]);
-
-async function load() {
-  console.log("LOAD FUNCTION STARTED 🚀");
-
-  try {
-    const schoolId = profile?.school_id;
-
-    if (!schoolId) {
-      console.log("❌ No schoolId — skipping fetch");
+  useEffect(() => {
+    if (!profile?.school_id) {
+      console.log("⏳ Waiting for profile...");
       return;
     }
 
-    console.log("✅ Using schoolId:", schoolId);
+    console.log("AUTH READY ✅", profile.school_id);
+    load();
+  }, [profile?.school_id]);
 
-    const results = await Promise.all([
-      supabase
-        .from('scores')
-        .select('*, subject:subjects(*), student:students(id, name, class_id)')
-        .eq('school_id', schoolId)
-        .order('created_at', { ascending: false }),
+  async function load() {
+    console.log("LOAD FUNCTION STARTED 🚀");
 
-      supabase
-        .from('profiles')
-        .select('*')
-        .eq('role', 'teacher')
-        .eq('school_id', schoolId)
-        .order('name'),
+    try {
+      const schoolId = profile?.school_id;
 
-      supabase
-        .from('classes')
-        .select('*, level:levels(*)')
-        .eq('school_id', schoolId)
-        .order('name'),
+      if (!schoolId) {
+        console.log("❌ No schoolId — skipping fetch");
+        return;
+      }
 
-      supabase
-        .from('subjects')
-        .select('*')
-        .eq('school_id', schoolId)
-        .order('name'),
+      console.log("✅ Using schoolId:", schoolId);
 
-      supabase
-        .from('levels')
-        .select('*')
-        .eq('school_id', schoolId)
-        .order('sort_order'),
+      const results = await Promise.all([
+        supabase
+          .from('scores')
+          .select('*, subject:subjects(*), student:students(id, name, class_id)')
+          .eq('school_id', schoolId)
+          .order('created_at', { ascending: false }),
 
-      supabase
-        .from('students')
-        .select('*')
-        .eq('school_id', schoolId)
-        .order('name'),
-    ]);
+        supabase
+          .from('profiles')
+          .select('*')
+          .eq('role', 'teacher')
+          .eq('school_id', schoolId)
+          .order('name'),
 
-    console.log("📦 RAW RESULTS:", results);
+        supabase
+          .from('classes')
+          .select('*, level:levels(*)')
+          .eq('school_id', schoolId)
+          .order('name'),
 
-    const [scoresRes, teachersRes, classesRes, subjectsRes, levelsRes, studentsRes] = results;
+        supabase
+          .from('subjects')
+          .select('*')
+          .eq('school_id', schoolId)
+          .order('name'),
 
-    if (scoresRes.error) throw scoresRes.error;
-    if (teachersRes.error) throw teachersRes.error;
-    if (classesRes.error) throw classesRes.error;
-    if (subjectsRes.error) throw subjectsRes.error;
-    if (levelsRes.error) throw levelsRes.error;
-    if (studentsRes.error) throw studentsRes.error;
+        supabase
+          .from('levels')
+          .select('*')
+          .eq('school_id', schoolId)
+          .order('sort_order'),
 
-    const teacherMap = new Map((teachersRes.data ?? []).map(t => [t.id, t]));
+        supabase
+          .from('students')
+          .select('*')
+          .eq('school_id', schoolId)
+          .order('name'),
+      ]);
 
-    const enriched = (scoresRes.data ?? []).map(s => ({
-      ...s,
-      teacher: teacherMap.get(s.teacher_id),
-    }));
+      console.log("📦 RAW RESULTS:", results);
 
-    setScores(enriched);
-    setTeachers(teachersRes.data ?? []);
-    setClasses(classesRes.data ?? []);
-    setSubjects(subjectsRes.data ?? []);
-    setLevels(levelsRes.data ?? []);
-    setStudents(studentsRes.data ?? []);
+      const [scoresRes, teachersRes, classesRes, subjectsRes, levelsRes, studentsRes] = results;
 
-    console.log("✅ DATA SET SUCCESSFULLY");
+      if (scoresRes.error) throw scoresRes.error;
+      if (teachersRes.error) throw teachersRes.error;
+      if (classesRes.error) throw classesRes.error;
+      if (subjectsRes.error) throw subjectsRes.error;
+      if (levelsRes.error) throw levelsRes.error;
+      if (studentsRes.error) throw studentsRes.error;
 
-  } catch (err) {
-    console.error("💥 LOAD CRASH:", err);
-  } finally {
-    setLoading(false);
+      const teacherMap = new Map((teachersRes.data ?? []).map(t => [t.id, t]));
+
+      const enriched = (scoresRes.data ?? []).map(s => ({
+        ...s,
+        teacher: teacherMap.get(s.teacher_id),
+      }));
+
+      setScores(enriched);
+      setTeachers(teachersRes.data ?? []);
+      setClasses(classesRes.data ?? []);
+      setSubjects(subjectsRes.data ?? []);
+      setLevels(levelsRes.data ?? []);
+      setStudents(studentsRes.data ?? []);
+
+      console.log("✅ DATA SET SUCCESSFULLY");
+
+    } catch (err) {
+      console.error("💥 LOAD CRASH:", err);
+    } finally {
+      setLoading(false);
+    }
   }
-}
   const classMap = useMemo(() => new Map(classes.map(c => [c.id, c])), [classes]);
   const levelMap = useMemo(() => new Map(levels.map(l => [l.id, l])), [levels]);
 
@@ -332,11 +332,10 @@ async function load() {
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all capitalize ${
-                activeTab === tab
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all capitalize ${activeTab === tab
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-700'
-              }`}
+                }`}
             >
               {tab}
             </button>

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserCog, Users, BarChart2, ArrowRight, Search,
-  GraduationCap, BookOpen, TrendingUp, TrendingDown,
-  Minus, Mail,
+  GraduationCap, TrendingUp, TrendingDown,
+  Minus,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Profile, Student, Score, Class } from '../../lib/supabase';

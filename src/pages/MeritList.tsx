@@ -15,9 +15,9 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import { supabase } from '../lib/supabase';
-import type { Class, Subject, Student, Score } from '../lib/supabase';
+import type { Class, Subject, Student, } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
-import { getSubLevelInfo, getSubLevelColor, getCBCColor } from '../lib/riskEngine';
+import { getSubLevelInfo, getSubLevelColor, } from '../lib/riskEngine';
 import html2pdf from "html2pdf.js";
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
@@ -290,38 +290,38 @@ export default function MeritList() {
   }
 
   function printMeritList() {
-  if (rows.length === 0) return;
+    if (rows.length === 0) return;
 
-  if (hasSeenPrintTip) {
-    runActualPrint(); // already seen → print directly
-  } else {
-    setShowPrintTip(true); // first time → show modal
+    if (hasSeenPrintTip) {
+      runActualPrint(); // already seen → print directly
+    } else {
+      setShowPrintTip(true); // first time → show modal
+    }
   }
-}
-   
+
 
   function runActualPrint() {
     if (rows.length === 0) return;
-  const html = buildMeritListHTML();
-  const blob = new Blob([html], { type: 'text/html' });
-  const url = URL.createObjectURL(blob);
+    const html = buildMeritListHTML();
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
 
-  const iframe = document.createElement('iframe');
-  iframe.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden;';
-  iframe.src = url;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden;';
+    iframe.src = url;
 
-  document.body.appendChild(iframe);
+    document.body.appendChild(iframe);
 
-  iframe.onload = () => {
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
+    iframe.onload = () => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
 
-    setTimeout(() => {
-      document.body.removeChild(iframe);
-      URL.revokeObjectURL(url);
-    }, 2000);
-  };
-}
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+        URL.revokeObjectURL(url);
+      }, 2000);
+    };
+  }
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -498,10 +498,10 @@ export default function MeritList() {
                     const posClass = row.position === 1
                       ? 'bg-amber-50'
                       : row.position === 2
-                      ? 'bg-slate-50'
-                      : row.position === 3
-                      ? 'bg-orange-50'
-                      : idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50';
+                        ? 'bg-slate-50'
+                        : row.position === 3
+                          ? 'bg-orange-50'
+                          : idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50';
 
                     return (
                       <tr key={row.student.id} className={`${posClass} hover:bg-blue-50/30 transition`}>
@@ -533,12 +533,11 @@ export default function MeritList() {
                           <span className="font-black text-slate-900">{row.mean}%</span>
                         </td>
                         <td className="px-3 py-3 text-center">
-                          <span className={`font-black text-sm ${
-                            row.position === 1 ? 'text-amber-600' :
-                            row.position === 2 ? 'text-slate-500' :
-                            row.position === 3 ? 'text-orange-600' :
-                            'text-slate-700'
-                          }`}>
+                          <span className={`font-black text-sm ${row.position === 1 ? 'text-amber-600' :
+                              row.position === 2 ? 'text-slate-500' :
+                                row.position === 3 ? 'text-orange-600' :
+                                  'text-slate-700'
+                            }`}>
                             {row.position}
                           </span>
                         </td>
@@ -604,49 +603,49 @@ export default function MeritList() {
         </>
       )}
       {showPrintTip && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-    <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
-      
-      <h3 className="text-lg font-bold text-slate-900 mb-2">
-        Print Tip
-      </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
 
-      <p className="text-sm text-slate-600 mb-4">
-        Disable <span className="font-semibold">"Headers and Footers"</span> in print settings.
-      </p>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">
+              Print Tip
+            </h3>
 
-      <div className="flex gap-2 justify-center">
-        
-        {/* Cancel */}
-        <button
-          onClick={() => {
-            setShowPrintTip(false);
-            setHasSeenPrintTip(true); // don't show again
-          }}
-          className="px-4 py-2 rounded-lg border border-slate-200 text-sm"
-        >
-          Cancel
-        </button>
+            <p className="text-sm text-slate-600 mb-4">
+              Disable <span className="font-semibold">"Headers and Footers"</span> in print settings.
+            </p>
 
-        {/* Continue */}
-        <button
-          onClick={() => {
-            setShowPrintTip(false);
-            setHasSeenPrintTip(true); // mark as seen
+            <div className="flex gap-2 justify-center">
 
-            setTimeout(() => {
-              runActualPrint();
-            }, 200);
-          }}
-          className="bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
-        >
-          Continue
-        </button>
+              {/* Cancel */}
+              <button
+                onClick={() => {
+                  setShowPrintTip(false);
+                  setHasSeenPrintTip(true); // don't show again
+                }}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-sm"
+              >
+                Cancel
+              </button>
 
-      </div>
-    </div>
-  </div>
-)}
+              {/* Continue */}
+              <button
+                onClick={() => {
+                  setShowPrintTip(false);
+                  setHasSeenPrintTip(true); // mark as seen
+
+                  setTimeout(() => {
+                    runActualPrint();
+                  }, 200);
+                }}
+                className="bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+              >
+                Continue
+              </button>
+
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

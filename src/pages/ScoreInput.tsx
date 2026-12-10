@@ -136,9 +136,9 @@ export default function ScoreInput() {
       studentsQ,
       levelId
         ? supabase
-            .from('level_subjects')
-            .select('subject:subjects(*)')
-            .eq('level_id', levelId)
+          .from('level_subjects')
+          .select('subject:subjects(*)')
+          .eq('level_id', levelId)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -299,7 +299,7 @@ export default function ScoreInput() {
   }
 
   // ── Delete student ────────────────────────────────────────────────────────
-  async function handleDeleteStudent(id: string, name: string) {
+  async function handleDeleteStudent(id: string) {
     await supabase.from('students').delete().eq('id', id);
     const updated = students.filter(s => s.id !== id);
     setStudents(updated);
@@ -642,13 +642,12 @@ export default function ScoreInput() {
                             value={row.scores[sub.id] ?? ''}
                             onChange={e => setScore(row.studentId, sub.id, e.target.value)}
                             placeholder="—"
-                            className={`w-20 text-center border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-colors ${
-                              missing
+                            className={`w-20 text-center border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-colors ${missing
                                 ? 'border-amber-300 bg-amber-50 focus:ring-amber-400'
                                 : saved
-                                ? 'border-blue-200 bg-blue-50 focus:ring-blue-500'
-                                : 'border-slate-200 bg-white focus:ring-blue-500'
-                            }`}
+                                  ? 'border-blue-200 bg-blue-50 focus:ring-blue-500'
+                                  : 'border-slate-200 bg-white focus:ring-blue-500'
+                              }`}
                           />
                         </td>
                       );
@@ -658,8 +657,8 @@ export default function ScoreInput() {
                     <td className="px-3 py-3 text-center">
                       <button
                         onClick={() => setDeleteStudentTarget({
-                           id: row.studentId,
-                           name: row.studentName
+                          id: row.studentId,
+                          name: row.studentName
                         })}
                         className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
                         title="Remove student"
@@ -747,45 +746,45 @@ export default function ScoreInput() {
         </div>
       )}
       {deleteStudentTarget && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-    <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
 
-      <h3 className="text-lg font-bold text-slate-900 mb-2">
-        Remove Student
-      </h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">
+              Remove Student
+            </h3>
 
-      <p className="text-sm text-slate-600 mb-4">
-        Remove <span className="font-semibold">"{deleteStudentTarget.name}"</span> from this class?
-        <br />
-        <span className="text-xs text-red-500">
-          All their scores will also be deleted.
-        </span>
-      </p>
+            <p className="text-sm text-slate-600 mb-4">
+              Remove <span className="font-semibold">"{deleteStudentTarget.name}"</span> from this class?
+              <br />
+              <span className="text-xs text-red-500">
+                All their scores will also be deleted.
+              </span>
+            </p>
 
-      <div className="flex gap-2 justify-center">
+            <div className="flex gap-2 justify-center">
 
-        <button
-          onClick={() => setDeleteStudentTarget(null)}
-          className="px-4 py-2 rounded-lg border border-slate-200 text-sm"
-        >
-          Cancel
-        </button>
+              <button
+                onClick={() => setDeleteStudentTarget(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-sm"
+              >
+                Cancel
+              </button>
 
-        <button
-          onClick={async () => {
-            const { id, name } = deleteStudentTarget;
-            setDeleteStudentTarget(null);
-            await handleDeleteStudent(id, name);
-          }}
-          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
-        >
-          Remove
-        </button>
+              <button
+                onClick={async () => {
+                  const { id, name } = deleteStudentTarget;
+                  setDeleteStudentTarget(null);
+                  await handleDeleteStudent(id, name);
+                }}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+              >
+                Remove
+              </button>
 
-      </div>
-    </div>
-  </div>
-)}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
