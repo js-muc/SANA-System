@@ -50,8 +50,17 @@ export default function StudentsList() {
       const ops: Promise<any>[] = [studentsQ, scoresQ];
       if (isAdmin) {
         ops.push(
-          supabase.from('profiles').select('*').eq('role', 'teacher').eq('school_id', schoolId!).order('name'),
-          supabase.from('classes').select('*, level:levels(*)').eq('school_id', schoolId!).order('name')
+          supabase
+            .from('profiles')
+            .select('*')
+            .eq('role', 'teacher')
+            .eq('school_id', schoolId!)
+            .order('name'),
+          supabase
+            .from('classes')
+            .select('*, level:levels(*)')
+            .eq('school_id', schoolId!)
+            .order('name')
         );
       }
 
@@ -68,12 +77,12 @@ export default function StudentsList() {
   }, [user, isAdmin]);
 
   const studentsWithRisk = useMemo(
-    () => students.map(s => ({ ...s, risk: analyzeStudent(s.id, scores) })),
+    () => students.map((s) => ({ ...s, risk: analyzeStudent(s.id, scores) })),
     [students, scores]
   );
 
   const filtered = useMemo(() => {
-    return studentsWithRisk.filter(s => {
+    return studentsWithRisk.filter((s) => {
       const matchSearch = s.name.toLowerCase().includes(search.toLowerCase());
       const matchRisk = filterRisk === 'all' || s.risk.riskLevel === filterRisk;
       const matchTeacher = !isAdmin || filterTeacher === 'all' || s.teacher_id === filterTeacher;
@@ -112,7 +121,7 @@ export default function StudentsList() {
             <input
               type="text"
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder="Search students..."
               className="w-full border border-slate-200 rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50"
             />
@@ -125,24 +134,28 @@ export default function StudentsList() {
                 <Filter className="w-4 h-4 text-slate-400 shrink-0" />
                 <select
                   value={filterTeacher}
-                  onChange={e => setFilterTeacher(e.target.value)}
+                  onChange={(e) => setFilterTeacher(e.target.value)}
                   className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="all">All Teachers</option>
-                  {teachers.map(t => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
+                  {teachers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
                   ))}
                 </select>
               </div>
 
               <select
                 value={filterClass}
-                onChange={e => setFilterClass(e.target.value)}
+                onChange={(e) => setFilterClass(e.target.value)}
                 className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="all">All Classes</option>
-                {classes.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
                 ))}
               </select>
             </>
@@ -150,7 +163,7 @@ export default function StudentsList() {
 
           {/* Risk filter */}
           <div className="flex gap-2">
-            {(['all', 'critical', 'at-risk', 'safe'] as const).map(r => (
+            {(['all', 'critical', 'at-risk', 'safe'] as const).map((r) => (
               <button
                 key={r}
                 onClick={() => setFilterRisk(r)}
@@ -169,9 +182,16 @@ export default function StudentsList() {
         {/* Active filter summary */}
         {isAdmin && (filterTeacher !== 'all' || filterClass !== 'all' || filterRisk !== 'all') && (
           <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
-            <span className="text-xs text-slate-500">Showing {filtered.length} of {students.length} students</span>
+            <span className="text-xs text-slate-500">
+              Showing {filtered.length} of {students.length} students
+            </span>
             <button
-              onClick={() => { setFilterTeacher('all'); setFilterClass('all'); setFilterRisk('all'); setSearch(''); }}
+              onClick={() => {
+                setFilterTeacher('all');
+                setFilterClass('all');
+                setFilterRisk('all');
+                setSearch('');
+              }}
               className="text-xs text-blue-600 hover:text-blue-800 font-medium"
             >
               Clear filters
@@ -188,7 +208,9 @@ export default function StudentsList() {
             {isAdmin ? 'No students in the system yet' : 'No students yet'}
           </p>
           <p className="text-sm text-slate-400 mt-1">
-            {isAdmin ? 'Teachers can add students from the Enter Scores page.' : 'Add students from the Enter Scores page.'}
+            {isAdmin
+              ? 'Teachers can add students from the Enter Scores page.'
+              : 'Add students from the Enter Scores page.'}
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -205,9 +227,11 @@ export default function StudentsList() {
             </div>
           )}
           <div className="divide-y divide-slate-50">
-            {filtered.map(s => {
+            {filtered.map((s) => {
               const colors = getRiskColor(s.risk.riskLevel);
-              const teacherName = isAdmin ? teachers.find(t => t.id === s.teacher_id)?.name : null;
+              const teacherName = isAdmin
+                ? teachers.find((t) => t.id === s.teacher_id)?.name
+                : null;
 
               if (isAdmin) {
                 return (
@@ -218,7 +242,9 @@ export default function StudentsList() {
                   >
                     <div className="col-span-4 flex items-center gap-3 min-w-0">
                       <div className="w-8 h-8 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
-                        <span className="font-bold text-blue-700 text-xs">{s.name.charAt(0).toUpperCase()}</span>
+                        <span className="font-bold text-blue-700 text-xs">
+                          {s.name.charAt(0).toUpperCase()}
+                        </span>
                       </div>
                       <span className="font-semibold text-slate-900 truncate">{s.name}</span>
                     </div>
@@ -229,15 +255,21 @@ export default function StudentsList() {
                       {teacherName ?? '—'}
                     </div>
                     <div className="col-span-2 flex justify-center gap-1.5">
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${colors.badge}`}>
+                      <span
+                        className={`text-xs font-medium px-2 py-0.5 rounded-full ${colors.badge}`}
+                      >
                         {RISK_LABELS[s.risk.riskLevel]}
                       </span>
                     </div>
                     <div className="col-span-2 flex items-center justify-end gap-2">
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${getCBCColor(s.risk.cbcLevel)}`}>
+                      <span
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${getCBCColor(s.risk.cbcLevel)}`}
+                      >
                         {s.risk.cbcLevel}
                       </span>
-                      <span className="text-sm font-semibold text-slate-700">{s.risk.overallAverage}%</span>
+                      <span className="text-sm font-semibold text-slate-700">
+                        {s.risk.overallAverage}%
+                      </span>
                       <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 transition shrink-0" />
                     </div>
                   </button>
@@ -251,7 +283,9 @@ export default function StudentsList() {
                   className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 transition text-left group"
                 >
                   <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
-                    <span className="font-bold text-blue-700 text-sm">{s.name.charAt(0).toUpperCase()}</span>
+                    <span className="font-bold text-blue-700 text-sm">
+                      {s.name.charAt(0).toUpperCase()}
+                    </span>
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-slate-900">{s.name}</p>
@@ -260,10 +294,14 @@ export default function StudentsList() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${colors.badge}`}>
+                    <span
+                      className={`text-xs font-medium px-2.5 py-1 rounded-full ${colors.badge}`}
+                    >
                       {RISK_LABELS[s.risk.riskLevel]}
                     </span>
-                    <span className={`text-xs font-bold px-2 py-1 rounded-full ${getCBCColor(s.risk.cbcLevel)}`}>
+                    <span
+                      className={`text-xs font-bold px-2 py-1 rounded-full ${getCBCColor(s.risk.cbcLevel)}`}
+                    >
                       {s.risk.cbcLevel}
                     </span>
                     <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition" />

@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react';
 import {
-  Plus, Trash2, GraduationCap, AlertCircle, CheckCircle,
-  UserCog, ChevronDown, BookOpen, Layers, FlaskConical,
-  Globe, Trophy, Users, X,
+  Plus,
+  Trash2,
+  GraduationCap,
+  AlertCircle,
+  CheckCircle,
+  UserCog,
+  ChevronDown,
+  BookOpen,
+  Layers,
+  FlaskConical,
+  Globe,
+  Trophy,
+  Users,
+  X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Class, Level, Profile } from '../../lib/supabase';
@@ -10,17 +21,58 @@ import { useAuth } from '../../contexts/AuthContext';
 
 type Flash = { type: 'success' | 'error'; msg: string };
 
-const LEVEL_DISPLAY: Record<string, { label: string; icon: React.ElementType; color: string; bg: string; border: string }> = {
-  'Primary School': { label: 'Primary School', icon: BookOpen, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-  'Junior Secondary School': { label: 'Junior Secondary', icon: Layers, color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
-  STEM: { label: 'Senior — STEM', icon: FlaskConical, color: 'text-sky-700', bg: 'bg-sky-50', border: 'border-sky-200' },
-  'Social Science': { label: 'Senior — Social Science', icon: Globe, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
-  'Arts & Sports': { label: 'Senior — Arts & Sports', icon: Trophy, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-200' },
+const LEVEL_DISPLAY: Record<
+  string,
+  { label: string; icon: React.ElementType; color: string; bg: string; border: string }
+> = {
+  'Primary School': {
+    label: 'Primary School',
+    icon: BookOpen,
+    color: 'text-emerald-700',
+    bg: 'bg-emerald-50',
+    border: 'border-emerald-200',
+  },
+  'Junior Secondary School': {
+    label: 'Junior Secondary',
+    icon: Layers,
+    color: 'text-blue-700',
+    bg: 'bg-blue-50',
+    border: 'border-blue-200',
+  },
+  STEM: {
+    label: 'Senior — STEM',
+    icon: FlaskConical,
+    color: 'text-sky-700',
+    bg: 'bg-sky-50',
+    border: 'border-sky-200',
+  },
+  'Social Science': {
+    label: 'Senior — Social Science',
+    icon: Globe,
+    color: 'text-amber-700',
+    bg: 'bg-amber-50',
+    border: 'border-amber-200',
+  },
+  'Arts & Sports': {
+    label: 'Senior — Arts & Sports',
+    icon: Trophy,
+    color: 'text-rose-700',
+    bg: 'bg-rose-50',
+    border: 'border-rose-200',
+  },
 };
 
 function getLevelMeta(level: Level) {
   if (level.pathway) return LEVEL_DISPLAY[level.pathway] ?? LEVEL_DISPLAY['STEM'];
-  return LEVEL_DISPLAY[level.name] ?? { label: level.name, icon: GraduationCap, color: 'text-slate-700', bg: 'bg-slate-50', border: 'border-slate-200' };
+  return (
+    LEVEL_DISPLAY[level.name] ?? {
+      label: level.name,
+      icon: GraduationCap,
+      color: 'text-slate-700',
+      bg: 'bg-slate-50',
+      border: 'border-slate-200',
+    }
+  );
 }
 
 export default function AdminClasses() {
@@ -40,18 +92,29 @@ export default function AdminClasses() {
   const [assigningTeacherId, setAssigningTeacherId] = useState('');
   const [savingAssignment, setSavingAssignment] = useState(false);
 
-  useEffect(() => { if (profile?.school_id) load(); }, [profile?.school_id]);
+  useEffect(() => {
+    if (profile?.school_id) load();
+  }, [profile?.school_id]);
 
   async function load() {
     const schoolId = profile!.school_id;
     const [classesRes, levelsRes, teachersRes] = await Promise.all([
-      supabase.from('classes').select('*, level:levels(*)').eq('school_id', schoolId!).order('name'),
+      supabase
+        .from('classes')
+        .select('*, level:levels(*)')
+        .eq('school_id', schoolId!)
+        .order('name'),
       supabase.from('levels').select('*').order('sort_order'),
-      supabase.from('profiles').select('*').eq('role', 'teacher').eq('school_id', schoolId!).order('name'),
+      supabase
+        .from('profiles')
+        .select('*')
+        .eq('role', 'teacher')
+        .eq('school_id', schoolId!)
+        .order('name'),
     ]);
     setClasses(classesRes.data ?? []);
     const levelList = levelsRes.data ?? [];
-    console.log("LEVELS FROM DB:", levelList);
+    console.log('LEVELS FROM DB:', levelList);
     setLevels(levelList);
     if (levelList.length > 0 && !newLevelId) setNewLevelId(levelList[0].id);
     setTeachers(teachersRes.data ?? []);
@@ -75,7 +138,7 @@ export default function AdminClasses() {
     if (error) {
       toast('error', error.message);
     } else if (data) {
-      setClasses(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)));
+      setClasses((prev) => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)));
       setNewName('');
       toast('success', `Class "${data.name}" created.`);
     }
@@ -88,7 +151,7 @@ export default function AdminClasses() {
     const { error } = await supabase.from('classes').delete().eq('id', id);
     if (error) toast('error', error.message);
     else {
-      setClasses(prev => prev.filter(c => c.id !== id));
+      setClasses((prev) => prev.filter((c) => c.id !== id));
       toast('success', `"${name}" deleted.`);
     }
     setDeletingId(null);
@@ -97,11 +160,16 @@ export default function AdminClasses() {
   async function saveAssignment(classId: string) {
     setSavingAssignment(true);
     const teacherId = assigningTeacherId || null;
-    const { error } = await supabase.from('classes').update({ teacher_id: teacherId }).eq('id', classId);
+    const { error } = await supabase
+      .from('classes')
+      .update({ teacher_id: teacherId })
+      .eq('id', classId);
     if (error) {
       toast('error', error.message);
     } else {
-      setClasses(prev => prev.map(c => c.id === classId ? { ...c, teacher_id: teacherId } : c));
+      setClasses((prev) =>
+        prev.map((c) => (c.id === classId ? { ...c, teacher_id: teacherId } : c))
+      );
       toast('success', 'Teacher assignment updated.');
       setAssigningClassId(null);
     }
@@ -110,18 +178,18 @@ export default function AdminClasses() {
 
   function getTeacher(teacherId: string | null) {
     if (!teacherId) return null;
-    return teachers.find(t => t.id === teacherId) ?? null;
+    return teachers.find((t) => t.id === teacherId) ?? null;
   }
 
   // Group classes by level
   const classesByLevel = levels.reduce<Record<string, Class[]>>((acc, level) => {
-    acc[level.id] = classes.filter(c => c.level_id === level.id);
+    acc[level.id] = classes.filter((c) => c.level_id === level.id);
     return acc;
   }, {});
-  const unassigned = classes.filter(c => !c.level_id);
+  const unassigned = classes.filter((c) => !c.level_id);
 
-  const totalAssigned = classes.filter(c => !!c.teacher_id).length;
-  const totalUnassigned = classes.filter(c => !c.teacher_id).length;
+  const totalAssigned = classes.filter((c) => !!c.teacher_id).length;
+  const totalUnassigned = classes.filter((c) => !c.teacher_id).length;
 
   if (loading) {
     return (
@@ -141,19 +209,40 @@ export default function AdminClasses() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Classes</h1>
-            <p className="text-sm text-slate-500">Create classes under each level and assign class teachers</p>
+            <p className="text-sm text-slate-500">
+              Create classes under each level and assign class teachers
+            </p>
           </div>
         </div>
 
         {/* Stats strip */}
         <div className="mt-4 flex gap-3 flex-wrap">
           {[
-            { label: 'Total Classes', value: classes.length, bg: 'bg-blue-50 text-blue-700 border-blue-100' },
-            { label: 'With Teacher', value: totalAssigned, bg: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
-            { label: 'No Teacher', value: totalUnassigned, bg: 'bg-amber-50 text-amber-700 border-amber-100' },
-            { label: 'Teachers', value: teachers.length, bg: 'bg-slate-50 text-slate-700 border-slate-100' },
-          ].map(s => (
-            <div key={s.label} className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold ${s.bg}`}>
+            {
+              label: 'Total Classes',
+              value: classes.length,
+              bg: 'bg-blue-50 text-blue-700 border-blue-100',
+            },
+            {
+              label: 'With Teacher',
+              value: totalAssigned,
+              bg: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+            },
+            {
+              label: 'No Teacher',
+              value: totalUnassigned,
+              bg: 'bg-amber-50 text-amber-700 border-amber-100',
+            },
+            {
+              label: 'Teachers',
+              value: teachers.length,
+              bg: 'bg-slate-50 text-slate-700 border-slate-100',
+            },
+          ].map((s) => (
+            <div
+              key={s.label}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold ${s.bg}`}
+            >
               <span className="text-lg font-bold">{s.value}</span>
               <span className="text-xs font-medium opacity-70">{s.label}</span>
             </div>
@@ -163,13 +252,18 @@ export default function AdminClasses() {
 
       {/* Flash */}
       {flash && (
-        <div className={`flex items-center gap-2.5 mb-5 px-4 py-3 rounded-xl border text-sm font-medium ${flash.type === 'success'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-            : 'bg-red-50 border-red-200 text-red-600'
-          }`}>
-          {flash.type === 'success'
-            ? <CheckCircle className="w-4 h-4 shrink-0" />
-            : <AlertCircle className="w-4 h-4 shrink-0" />}
+        <div
+          className={`flex items-center gap-2.5 mb-5 px-4 py-3 rounded-xl border text-sm font-medium ${
+            flash.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-red-50 border-red-200 text-red-600'
+          }`}
+        >
+          {flash.type === 'success' ? (
+            <CheckCircle className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
           {flash.msg}
         </div>
       )}
@@ -179,13 +273,15 @@ export default function AdminClasses() {
         <h2 className="text-sm font-semibold text-slate-700 mb-3">Create New Class</h2>
         <div className="flex flex-wrap gap-3">
           <div className="flex-1 min-w-44">
-            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">Level</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">
+              Level
+            </label>
             <select
               value={newLevelId}
-              onChange={e => setNewLevelId(e.target.value)}
+              onChange={(e) => setNewLevelId(e.target.value)}
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {levels.map(l => (
+              {levels.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.pathway ? `Senior Secondary — ${l.pathway}` : l.name}
                 </option>
@@ -193,12 +289,14 @@ export default function AdminClasses() {
             </select>
           </div>
           <div className="flex-1 min-w-44">
-            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">Class Name</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">
+              Class Name
+            </label>
             <input
               type="text"
               value={newName}
-              onChange={e => setNewName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleAdd()}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
               placeholder="e.g. Grade 4A, Form 2B, 10 STEM..."
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
@@ -221,41 +319,51 @@ export default function AdminClasses() {
         <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-14 text-center">
           <GraduationCap className="w-12 h-12 text-slate-200 mx-auto mb-3" />
           <p className="font-semibold text-slate-600">No classes yet</p>
-          <p className="text-sm text-slate-400 mt-1">Use the form above to create your first class.</p>
+          <p className="text-sm text-slate-400 mt-1">
+            Use the form above to create your first class.
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
-          {levels.map(level => {
+          {levels.map((level) => {
             const levelClasses = classesByLevel[level.id] ?? [];
             if (levelClasses.length === 0) return null;
             const meta = getLevelMeta(level);
             const Icon = meta.icon;
             return (
-              <div key={level.id} className={`bg-white rounded-2xl border shadow-sm overflow-hidden ${meta.border}`}>
+              <div
+                key={level.id}
+                className={`bg-white rounded-2xl border shadow-sm overflow-hidden ${meta.border}`}
+              >
                 {/* Level header */}
-                <div className={`flex items-center gap-3 px-5 py-3.5 border-b ${meta.bg} ${meta.border}`}>
-                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-white/70`}>
+                <div
+                  className={`flex items-center gap-3 px-5 py-3.5 border-b ${meta.bg} ${meta.border}`}
+                >
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-white/70`}
+                  >
                     <Icon className={`w-4 h-4 ${meta.color}`} />
                   </div>
                   <div className="flex-1">
                     <span className={`font-bold text-sm ${meta.color}`}>{meta.label}</span>
-                    {level.pathway && (
-                      <span className="ml-2 text-xs text-slate-500">Pathway</span>
-                    )}
+                    {level.pathway && <span className="ml-2 text-xs text-slate-500">Pathway</span>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full bg-white/80 ${meta.color}`}>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-full bg-white/80 ${meta.color}`}
+                    >
                       {levelClasses.length} class{levelClasses.length !== 1 ? 'es' : ''}
                     </span>
                     <span className="text-xs text-slate-400">
-                      {levelClasses.filter(c => !!c.teacher_id).length}/{levelClasses.length} assigned
+                      {levelClasses.filter((c) => !!c.teacher_id).length}/{levelClasses.length}{' '}
+                      assigned
                     </span>
                   </div>
                 </div>
 
                 {/* Class rows */}
                 <div className="divide-y divide-slate-50">
-                  {levelClasses.map(cls => {
+                  {levelClasses.map((cls) => {
                     const teacher = getTeacher(cls.teacher_id);
                     const isAssigning = assigningClassId === cls.id;
 
@@ -263,7 +371,9 @@ export default function AdminClasses() {
                       <div key={cls.id} className="px-5 py-4 group hover:bg-slate-50/60 transition">
                         <div className="flex items-center gap-3">
                           {/* Class avatar */}
-                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm ${meta.bg} ${meta.color}`}>
+                          <div
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm ${meta.bg} ${meta.color}`}
+                          >
                             {cls.name.charAt(0).toUpperCase()}
                           </div>
 
@@ -280,14 +390,25 @@ export default function AdminClasses() {
                                   setAssigningClassId(cls.id);
                                   setAssigningTeacherId(cls.teacher_id ?? '');
                                 }}
-                                className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition ${teacher
+                                className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition ${
+                                  teacher
                                     ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
                                     : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                  }`}
+                                }`}
                               >
-                                {teacher
-                                  ? <><div className="w-4 h-4 rounded-full bg-blue-200 flex items-center justify-center text-[10px] font-bold text-blue-800">{teacher.name.charAt(0)}</div>{teacher.name}</>
-                                  : <><UserCog className="w-3.5 h-3.5" />Assign Teacher</>}
+                                {teacher ? (
+                                  <>
+                                    <div className="w-4 h-4 rounded-full bg-blue-200 flex items-center justify-center text-[10px] font-bold text-blue-800">
+                                      {teacher.name.charAt(0)}
+                                    </div>
+                                    {teacher.name}
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserCog className="w-3.5 h-3.5" />
+                                    Assign Teacher
+                                  </>
+                                )}
                                 <ChevronDown className="w-3 h-3 opacity-60" />
                               </button>
 
@@ -308,13 +429,15 @@ export default function AdminClasses() {
                           <div className="mt-3 pl-12 flex items-center gap-3 flex-wrap">
                             <select
                               value={assigningTeacherId}
-                              onChange={e => setAssigningTeacherId(e.target.value)}
+                              onChange={(e) => setAssigningTeacherId(e.target.value)}
                               className="flex-1 min-w-44 border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                               autoFocus
                             >
                               <option value="">— No teacher —</option>
-                              {teachers.map(t => (
-                                <option key={t.id} value={t.id}>{t.name}</option>
+                              {teachers.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
                               ))}
                             </select>
                             <button
@@ -348,8 +471,11 @@ export default function AdminClasses() {
                 <span className="font-semibold text-amber-800 text-sm">No Level Assigned</span>
               </div>
               <div className="divide-y divide-slate-50">
-                {unassigned.map(cls => (
-                  <div key={cls.id} className="flex items-center gap-4 px-5 py-3.5 group hover:bg-slate-50 transition">
+                {unassigned.map((cls) => (
+                  <div
+                    key={cls.id}
+                    className="flex items-center gap-4 px-5 py-3.5 group hover:bg-slate-50 transition"
+                  >
                     <span className="flex-1 font-medium text-slate-900 text-sm">{cls.name}</span>
                     <button
                       onClick={() => handleDelete(cls.id, cls.name)}
@@ -371,7 +497,8 @@ export default function AdminClasses() {
         <div className="mt-5 bg-blue-50 border border-blue-100 rounded-2xl px-5 py-4 flex items-start gap-3">
           <Users className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
           <p className="text-xs text-blue-700 leading-relaxed">
-            Each class should have one assigned teacher. The teacher can then add students and enter marks for all subjects in that level.
+            Each class should have one assigned teacher. The teacher can then add students and enter
+            marks for all subjects in that level.
           </p>
         </div>
       )}

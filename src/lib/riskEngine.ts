@@ -25,14 +25,63 @@ export type SubLevelInfo = {
 };
 
 export const CBC_SUB_LEVELS: SubLevelInfo[] = [
-  { subLevel: 'EE1', majorLevel: 'EE', descriptor: 'Exceptional / Excellent', minScore: 90, maxScore: 100, points: 8 },
-  { subLevel: 'EE2', majorLevel: 'EE', descriptor: 'Very Good',               minScore: 75, maxScore: 89,  points: 7 },
-  { subLevel: 'ME1', majorLevel: 'ME', descriptor: 'Good',                    minScore: 58, maxScore: 74,  points: 6 },
-  { subLevel: 'ME2', majorLevel: 'ME', descriptor: 'Fair / Satisfactory',     minScore: 41, maxScore: 57,  points: 5 },
-  { subLevel: 'AE1', majorLevel: 'AE', descriptor: 'Needs Improvement',       minScore: 31, maxScore: 40,  points: 4 },
-  { subLevel: 'AE2', majorLevel: 'AE', descriptor: 'Below Average',           minScore: 21, maxScore: 30,  points: 3 },
-  { subLevel: 'BE1', majorLevel: 'BE', descriptor: 'Well Below Average',      minScore: 11, maxScore: 20,  points: 2 },
-  { subLevel: 'BE2', majorLevel: 'BE', descriptor: 'Minimal / Poor',          minScore: 1,  maxScore: 10,  points: 1 },
+  {
+    subLevel: 'EE1',
+    majorLevel: 'EE',
+    descriptor: 'Exceptional / Excellent',
+    minScore: 90,
+    maxScore: 100,
+    points: 8,
+  },
+  {
+    subLevel: 'EE2',
+    majorLevel: 'EE',
+    descriptor: 'Very Good',
+    minScore: 75,
+    maxScore: 89,
+    points: 7,
+  },
+  { subLevel: 'ME1', majorLevel: 'ME', descriptor: 'Good', minScore: 58, maxScore: 74, points: 6 },
+  {
+    subLevel: 'ME2',
+    majorLevel: 'ME',
+    descriptor: 'Fair / Satisfactory',
+    minScore: 41,
+    maxScore: 57,
+    points: 5,
+  },
+  {
+    subLevel: 'AE1',
+    majorLevel: 'AE',
+    descriptor: 'Needs Improvement',
+    minScore: 31,
+    maxScore: 40,
+    points: 4,
+  },
+  {
+    subLevel: 'AE2',
+    majorLevel: 'AE',
+    descriptor: 'Below Average',
+    minScore: 21,
+    maxScore: 30,
+    points: 3,
+  },
+  {
+    subLevel: 'BE1',
+    majorLevel: 'BE',
+    descriptor: 'Well Below Average',
+    minScore: 11,
+    maxScore: 20,
+    points: 2,
+  },
+  {
+    subLevel: 'BE2',
+    majorLevel: 'BE',
+    descriptor: 'Minimal / Poor',
+    minScore: 1,
+    maxScore: 10,
+    points: 1,
+  },
 ];
 
 /** Returns the full sub-level info for a given score (0-100) */
@@ -125,7 +174,7 @@ function getTrend(scores: number[]): 'improving' | 'stable' | 'declining' {
 }
 
 export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk {
-  const studentScores = scores.filter(s => s.student_id === studentId);
+  const studentScores = scores.filter((s) => s.student_id === studentId);
 
   const subjectMap = new Map<string, { name: string; scores: { score: number; date: string }[] }>();
   for (const s of studentScores) {
@@ -138,8 +187,10 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
 
   const subjectPerformances: SubjectPerformance[] = [];
   for (const [subjectId, data] of subjectMap.entries()) {
-    const sorted = data.scores.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    const vals = sorted.map(s => s.score);
+    const sorted = data.scores.sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+    const vals = sorted.map((s) => s.score);
     const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
     const roundedAvg = Math.round(avg * 10) / 10;
     const subInfo = getSubLevelInfo(roundedAvg);
@@ -155,7 +206,7 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
     });
   }
 
-  const allScoreValues = studentScores.map(s => s.score);
+  const allScoreValues = studentScores.map((s) => s.score);
   const overallAverage =
     allScoreValues.length > 0
       ? Math.round((allScoreValues.reduce((a, b) => a + b, 0) / allScoreValues.length) * 10) / 10
@@ -164,9 +215,9 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
   const totalPoints = subjectPerformances.reduce((acc, sp) => acc + sp.points, 0);
   const overallSubInfo = getSubLevelInfo(overallAverage);
 
-  const weakSubjects = subjectPerformances.filter(sp => sp.cbcLevel === 'BE');
-  const decliningSubjects = subjectPerformances.filter(sp => sp.trend === 'declining');
-  const lowSubjects = subjectPerformances.filter(sp => sp.average < 40);
+  const weakSubjects = subjectPerformances.filter((sp) => sp.cbcLevel === 'BE');
+  const decliningSubjects = subjectPerformances.filter((sp) => sp.trend === 'declining');
+  const lowSubjects = subjectPerformances.filter((sp) => sp.average < 40);
 
   const reasons: string[] = [];
   const suggestedActions: string[] = [];
@@ -179,11 +230,13 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
   }
 
   if (weakSubjects.length > 0) {
-    reasons.push(`Below expectation in ${weakSubjects.map(s => s.subjectName).join(', ')}`);
+    reasons.push(`Below expectation in ${weakSubjects.map((s) => s.subjectName).join(', ')}`);
     suggestedActions.push(`Immediate remedial support for ${weakSubjects[0].subjectName}`);
   }
   if (decliningSubjects.length > 0) {
-    reasons.push(`Performance declining in ${decliningSubjects.map(s => s.subjectName).join(', ')}`);
+    reasons.push(
+      `Performance declining in ${decliningSubjects.map((s) => s.subjectName).join(', ')}`
+    );
     suggestedActions.push('Schedule one-on-one session to identify learning barriers');
   }
   if (overallAverage < 40 && reasons.length === 0) {
@@ -218,18 +271,43 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
 
 export function getRiskColor(risk: RiskLevel) {
   switch (risk) {
-    case 'safe':     return { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-800' };
-    case 'at-risk':  return { bg: 'bg-amber-50',   text: 'text-amber-700',   border: 'border-amber-200',   dot: 'bg-amber-500',   badge: 'bg-amber-100 text-amber-800' };
-    case 'critical': return { bg: 'bg-red-50',     text: 'text-red-700',     border: 'border-red-200',     dot: 'bg-red-500',     badge: 'bg-red-100 text-red-800' };
+    case 'safe':
+      return {
+        bg: 'bg-emerald-50',
+        text: 'text-emerald-700',
+        border: 'border-emerald-200',
+        dot: 'bg-emerald-500',
+        badge: 'bg-emerald-100 text-emerald-800',
+      };
+    case 'at-risk':
+      return {
+        bg: 'bg-amber-50',
+        text: 'text-amber-700',
+        border: 'border-amber-200',
+        dot: 'bg-amber-500',
+        badge: 'bg-amber-100 text-amber-800',
+      };
+    case 'critical':
+      return {
+        bg: 'bg-red-50',
+        text: 'text-red-700',
+        border: 'border-red-200',
+        dot: 'bg-red-500',
+        badge: 'bg-red-100 text-red-800',
+      };
   }
 }
 
 export function getCBCColor(level: CBCLevel): string {
   switch (level) {
-    case 'EE': return 'bg-emerald-100 text-emerald-800';
-    case 'ME': return 'bg-blue-100 text-blue-800';
-    case 'AE': return 'bg-amber-100 text-amber-800';
-    case 'BE': return 'bg-red-100 text-red-800';
+    case 'EE':
+      return 'bg-emerald-100 text-emerald-800';
+    case 'ME':
+      return 'bg-blue-100 text-blue-800';
+    case 'AE':
+      return 'bg-amber-100 text-amber-800';
+    case 'BE':
+      return 'bg-red-100 text-red-800';
   }
 }
 

@@ -5,7 +5,14 @@ import type { Score, Profile, Class, Subject, Level } from '../../lib/supabase';
 import { getCBCColor, getCBCLevel, getCBCSubLevel } from '../../lib/riskEngine';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
 } from 'recharts';
 
 const TERMS = ['all', 'Term 1', 'Term 2', 'Term 3'];
@@ -16,9 +23,9 @@ type EnrichedScore = Score & {
 };
 
 export default function AdminResults() {
-  console.log("ADMIN RESULTS COMPONENT MOUNTED 🔥");
+  console.log('ADMIN RESULTS COMPONENT MOUNTED 🔥');
   const { user, profile } = useAuth();
-  console.log("AUTH STATE:", { user, profile });
+  console.log('AUTH STATE:', { user, profile });
 
   const [scores, setScores] = useState<EnrichedScore[]>([]);
   const [teachers, setTeachers] = useState<Profile[]>([]);
@@ -37,30 +44,30 @@ export default function AdminResults() {
   const [filterTerm, setFilterTerm] = useState('all');
   const [activeTab, setActiveTab] = useState<'table' | 'chart'>('table');
 
-  console.log("STUDENTS:", students);
+  console.log('STUDENTS:', students);
 
   useEffect(() => {
     if (!profile?.school_id) {
-      console.log("⏳ Waiting for profile...");
+      console.log('⏳ Waiting for profile...');
       return;
     }
 
-    console.log("AUTH READY ✅", profile.school_id);
+    console.log('AUTH READY ✅', profile.school_id);
     load();
   }, [profile?.school_id]);
 
   async function load() {
-    console.log("LOAD FUNCTION STARTED 🚀");
+    console.log('LOAD FUNCTION STARTED 🚀');
 
     try {
       const schoolId = profile?.school_id;
 
       if (!schoolId) {
-        console.log("❌ No schoolId — skipping fetch");
+        console.log('❌ No schoolId — skipping fetch');
         return;
       }
 
-      console.log("✅ Using schoolId:", schoolId);
+      console.log('✅ Using schoolId:', schoolId);
 
       const results = await Promise.all([
         supabase
@@ -82,26 +89,14 @@ export default function AdminResults() {
           .eq('school_id', schoolId)
           .order('name'),
 
-        supabase
-          .from('subjects')
-          .select('*')
-          .eq('school_id', schoolId)
-          .order('name'),
+        supabase.from('subjects').select('*').eq('school_id', schoolId).order('name'),
 
-        supabase
-          .from('levels')
-          .select('*')
-          .eq('school_id', schoolId)
-          .order('sort_order'),
+        supabase.from('levels').select('*').eq('school_id', schoolId).order('sort_order'),
 
-        supabase
-          .from('students')
-          .select('*')
-          .eq('school_id', schoolId)
-          .order('name'),
+        supabase.from('students').select('*').eq('school_id', schoolId).order('name'),
       ]);
 
-      console.log("📦 RAW RESULTS:", results);
+      console.log('📦 RAW RESULTS:', results);
 
       const [scoresRes, teachersRes, classesRes, subjectsRes, levelsRes, studentsRes] = results;
 
@@ -112,9 +107,9 @@ export default function AdminResults() {
       if (levelsRes.error) throw levelsRes.error;
       if (studentsRes.error) throw studentsRes.error;
 
-      const teacherMap = new Map((teachersRes.data ?? []).map(t => [t.id, t]));
+      const teacherMap = new Map((teachersRes.data ?? []).map((t) => [t.id, t]));
 
-      const enriched = (scoresRes.data ?? []).map(s => ({
+      const enriched = (scoresRes.data ?? []).map((s) => ({
         ...s,
         teacher: teacherMap.get(s.teacher_id),
       }));
@@ -126,40 +121,50 @@ export default function AdminResults() {
       setLevels(levelsRes.data ?? []);
       setStudents(studentsRes.data ?? []);
 
-      console.log("✅ DATA SET SUCCESSFULLY");
-
+      console.log('✅ DATA SET SUCCESSFULLY');
     } catch (err) {
-      console.error("💥 LOAD CRASH:", err);
+      console.error('💥 LOAD CRASH:', err);
     } finally {
       setLoading(false);
     }
   }
-  const classMap = useMemo(() => new Map(classes.map(c => [c.id, c])), [classes]);
-  const levelMap = useMemo(() => new Map(levels.map(l => [l.id, l])), [levels]);
+  const classMap = useMemo(() => new Map(classes.map((c) => [c.id, c])), [classes]);
+  const levelMap = useMemo(() => new Map(levels.map((l) => [l.id, l])), [levels]);
 
   // Classes filtered by selected level
   const filteredClassesForSelect = useMemo(() => {
     if (filterLevel === 'all') return classes;
-    return classes.filter(c => c.level_id === filterLevel);
+    return classes.filter((c) => c.level_id === filterLevel);
   }, [classes, filterLevel]);
 
   const filtered = useMemo(() => {
-    return scores.filter(s => {
+    return scores.filter((s) => {
       const studentName = (s as any).student?.name ?? '';
-      const studentClass = (s as any).student?.class_id ? classMap.get((s as any).student.class_id) : null;
+      const studentClass = (s as any).student?.class_id
+        ? classMap.get((s as any).student.class_id)
+        : null;
       const matchSearch = !search || studentName.toLowerCase().includes(search.toLowerCase());
       const matchTeacher = filterTeacher === 'all' || s.teacher_id === filterTeacher;
       const matchClass = filterClass === 'all' || (s as any).student?.class_id === filterClass;
-      const matchLevel = filterLevel === 'all' || (studentClass?.level_id === filterLevel);
+      const matchLevel = filterLevel === 'all' || studentClass?.level_id === filterLevel;
       const matchSubject = filterSubject === 'all' || s.subject_id === filterSubject;
       const matchTerm = filterTerm === 'all' || s.term === filterTerm;
       return matchSearch && matchTeacher && matchClass && matchLevel && matchSubject && matchTerm;
     });
-  }, [scores, search, filterTeacher, filterClass, filterLevel, filterSubject, filterTerm, classMap]);
+  }, [
+    scores,
+    search,
+    filterTeacher,
+    filterClass,
+    filterLevel,
+    filterSubject,
+    filterTerm,
+    classMap,
+  ]);
 
   const summary = useMemo(() => {
     if (filtered.length === 0) return { avg: 0, highest: 0, lowest: 0 };
-    const vals = filtered.map(s => s.score);
+    const vals = filtered.map((s) => s.score);
     return {
       avg: Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10,
       highest: Math.max(...vals),
@@ -177,11 +182,17 @@ export default function AdminResults() {
       map.get(name)!.count += 1;
     }
     return Array.from(map.values())
-      .map(v => ({ name: v.name, average: Math.round((v.total / v.count) * 10) / 10 }))
+      .map((v) => ({ name: v.name, average: Math.round((v.total / v.count) * 10) / 10 }))
       .sort((a, b) => b.average - a.average);
   }, [filtered]);
 
-  const hasFilters = search || filterTeacher !== 'all' || filterClass !== 'all' || filterLevel !== 'all' || filterSubject !== 'all' || filterTerm !== 'all';
+  const hasFilters =
+    search ||
+    filterTeacher !== 'all' ||
+    filterClass !== 'all' ||
+    filterLevel !== 'all' ||
+    filterSubject !== 'all' ||
+    filterTerm !== 'all';
 
   function clearFilters() {
     setSearch('');
@@ -212,7 +223,9 @@ export default function AdminResults() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">All Results</h1>
-            <p className="text-sm text-slate-500">Every score across all teachers, classes, and subjects</p>
+            <p className="text-sm text-slate-500">
+              Every score across all teachers, classes, and subjects
+            </p>
           </div>
         </div>
       </div>
@@ -220,20 +233,55 @@ export default function AdminResults() {
       {/* Summary stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Total Entries', value: filtered.length, icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50', sub: `of ${scores.length} total` },
-          { label: 'Average Score', value: summary.avg > 0 ? `${summary.avg}%` : '—', icon: TrendingUp, color: 'text-emerald-600', bg: 'bg-emerald-50', sub: cbcLevel ? getCBCSubLevel(summary.avg) : 'no data' },
-          { label: 'Score Range', value: filtered.length ? `${summary.lowest}%–${summary.highest}%` : '—', icon: BarChart2, color: 'text-amber-600', bg: 'bg-amber-50', sub: 'lowest to highest' },
-          { label: 'Subjects', value: subjectChartData.length, icon: BookOpen, color: 'text-slate-600', bg: 'bg-slate-50', sub: 'with data' },
-        ].map(stat => {
+          {
+            label: 'Total Entries',
+            value: filtered.length,
+            icon: FileText,
+            color: 'text-blue-600',
+            bg: 'bg-blue-50',
+            sub: `of ${scores.length} total`,
+          },
+          {
+            label: 'Average Score',
+            value: summary.avg > 0 ? `${summary.avg}%` : '—',
+            icon: TrendingUp,
+            color: 'text-emerald-600',
+            bg: 'bg-emerald-50',
+            sub: cbcLevel ? getCBCSubLevel(summary.avg) : 'no data',
+          },
+          {
+            label: 'Score Range',
+            value: filtered.length ? `${summary.lowest}%–${summary.highest}%` : '—',
+            icon: BarChart2,
+            color: 'text-amber-600',
+            bg: 'bg-amber-50',
+            sub: 'lowest to highest',
+          },
+          {
+            label: 'Subjects',
+            value: subjectChartData.length,
+            icon: BookOpen,
+            color: 'text-slate-600',
+            bg: 'bg-slate-50',
+            sub: 'with data',
+          },
+        ].map((stat) => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+            <div
+              key={stat.label}
+              className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5"
+            >
               <div className="flex items-start justify-between mb-3">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${stat.bg}`}>
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${stat.bg}`}
+                >
                   <Icon className={`w-5 h-5 ${stat.color}`} />
                 </div>
                 {stat.label === 'Average Score' && cbcLevel && (
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${getCBCColor(cbcLevel)}`}>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${getCBCColor(cbcLevel)}`}
+                  >
                     {cbcLevel}
                   </span>
                 )}
@@ -259,7 +307,7 @@ export default function AdminResults() {
             <input
               type="text"
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder="Search student..."
               className="w-full border border-slate-200 rounded-xl pl-8 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50"
             />
@@ -267,11 +315,14 @@ export default function AdminResults() {
 
           <select
             value={filterLevel}
-            onChange={e => { setFilterLevel(e.target.value); setFilterClass('all'); }}
+            onChange={(e) => {
+              setFilterLevel(e.target.value);
+              setFilterClass('all');
+            }}
             className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">All Levels</option>
-            {levels.map(l => (
+            {levels.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.pathway ? `Senior — ${l.pathway}` : l.name}
               </option>
@@ -280,37 +331,53 @@ export default function AdminResults() {
 
           <select
             value={filterClass}
-            onChange={e => setFilterClass(e.target.value)}
+            onChange={(e) => setFilterClass(e.target.value)}
             className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">All Classes</option>
-            {filteredClassesForSelect.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {filteredClassesForSelect.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
           </select>
 
           <select
             value={filterTeacher}
-            onChange={e => setFilterTeacher(e.target.value)}
+            onChange={(e) => setFilterTeacher(e.target.value)}
             className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">All Teachers</option>
-            {teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {teachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
           </select>
 
           <select
             value={filterSubject}
-            onChange={e => setFilterSubject(e.target.value)}
+            onChange={(e) => setFilterSubject(e.target.value)}
             className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">All Subjects</option>
-            {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
           </select>
 
           <select
             value={filterTerm}
-            onChange={e => setFilterTerm(e.target.value)}
+            onChange={(e) => setFilterTerm(e.target.value)}
             className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            {TERMS.map(t => <option key={t} value={t}>{t === 'all' ? 'All Terms' : t}</option>)}
+            {TERMS.map((t) => (
+              <option key={t} value={t}>
+                {t === 'all' ? 'All Terms' : t}
+              </option>
+            ))}
           </select>
 
           {hasFilters && (
@@ -328,14 +395,15 @@ export default function AdminResults() {
       {/* Tab selector */}
       {scores.length > 0 && (
         <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit mb-5">
-          {(['table', 'chart'] as const).map(tab => (
+          {(['table', 'chart'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all capitalize ${activeTab === tab
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all capitalize ${
+                activeTab === tab
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-700'
-                }`}
+              }`}
             >
               {tab}
             </button>
@@ -347,10 +415,14 @@ export default function AdminResults() {
         <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-14 text-center">
           <BarChart2 className="w-12 h-12 text-slate-200 mx-auto mb-3" />
           <p className="font-semibold text-slate-600">No results recorded yet</p>
-          <p className="text-sm text-slate-400 mt-1">Scores entered by teachers will appear here.</p>
+          <p className="text-sm text-slate-400 mt-1">
+            Scores entered by teachers will appear here.
+          </p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-slate-400 text-sm">No results match your filters</div>
+        <div className="text-center py-12 text-slate-400 text-sm">
+          No results match your filters
+        </div>
       ) : activeTab === 'chart' ? (
         /* Subject averages bar chart */
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
@@ -374,7 +446,15 @@ export default function AdminResults() {
                 {subjectChartData.map((entry, i) => (
                   <Cell
                     key={i}
-                    fill={entry.average >= 75 ? '#10b981' : entry.average >= 58 ? '#3b82f6' : entry.average >= 41 ? '#f59e0b' : '#ef4444'}
+                    fill={
+                      entry.average >= 75
+                        ? '#10b981'
+                        : entry.average >= 58
+                          ? '#3b82f6'
+                          : entry.average >= 41
+                            ? '#f59e0b'
+                            : '#ef4444'
+                    }
                   />
                 ))}
               </Bar>
@@ -395,12 +475,19 @@ export default function AdminResults() {
           </div>
 
           <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
-            {filtered.map(s => {
-              const studentClass = (s as any).student?.class_id ? classMap.get((s as any).student.class_id) : null;
-              const classLevel = studentClass?.level_id ? levelMap.get(studentClass.level_id) : null;
+            {filtered.map((s) => {
+              const studentClass = (s as any).student?.class_id
+                ? classMap.get((s as any).student.class_id)
+                : null;
+              const classLevel = studentClass?.level_id
+                ? levelMap.get(studentClass.level_id)
+                : null;
               const cbcLevel = getCBCLevel(s.score);
               return (
-                <div key={s.id} className="grid grid-cols-12 gap-2 items-center px-5 py-3 hover:bg-slate-50/60 transition">
+                <div
+                  key={s.id}
+                  className="grid grid-cols-12 gap-2 items-center px-5 py-3 hover:bg-slate-50/60 transition"
+                >
                   <div className="col-span-3 flex items-center gap-2 min-w-0">
                     <div className="w-6 h-6 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
                       <span className="text-[10px] font-bold text-blue-700">
@@ -423,12 +510,16 @@ export default function AdminResults() {
                     {(s as any).subject?.name ?? '—'}
                   </div>
                   <div className="col-span-1 text-center">
-                    <span className={`text-sm font-bold ${s.score >= 58 ? 'text-emerald-600' : s.score >= 41 ? 'text-amber-600' : 'text-red-600'}`}>
+                    <span
+                      className={`text-sm font-bold ${s.score >= 58 ? 'text-emerald-600' : s.score >= 41 ? 'text-amber-600' : 'text-red-600'}`}
+                    >
                       {s.score}%
                     </span>
                   </div>
                   <div className="col-span-1 flex justify-center">
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${getCBCColor(cbcLevel)}`}>
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${getCBCColor(cbcLevel)}`}
+                    >
                       {getCBCSubLevel(s.score)}
                     </span>
                   </div>
@@ -446,7 +537,10 @@ export default function AdminResults() {
               Showing {filtered.length} of {scores.length} entries
             </p>
             {hasFilters && (
-              <button onClick={clearFilters} className="text-xs text-blue-600 hover:text-blue-800 font-medium">
+              <button
+                onClick={clearFilters}
+                className="text-xs text-blue-600 hover:text-blue-800 font-medium"
+              >
                 Clear filters
               </button>
             )}

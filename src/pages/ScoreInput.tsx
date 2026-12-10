@@ -111,7 +111,7 @@ export default function ScoreInput() {
       setSelectedClass(null);
       return;
     }
-    const cls = classes.find(c => c.id === selectedClassId) ?? null;
+    const cls = classes.find((c) => c.id === selectedClassId) ?? null;
     setSelectedClass(cls);
     loadClassStructure(selectedClassId, cls?.level_id ?? null);
   }, [selectedClassId, classes, user]);
@@ -119,38 +119,34 @@ export default function ScoreInput() {
   // ── Load saved scores when class or term changes ──────────────────────────
   useEffect(() => {
     if (!selectedClassId || students.length === 0) return;
-    loadSavedScores(students.map(s => s.id), selectedTerm);
+    loadSavedScores(
+      students.map((s) => s.id),
+      selectedTerm
+    );
   }, [selectedClassId, selectedTerm, students]);
 
   async function loadClassStructure(classId: string, levelId: string | null) {
     setSubjectsLoading(true);
 
-    const studentsQ = supabase
-      .from('students')
-      .select('*')
-      .eq('class_id', classId)
-      .order('name');
+    const studentsQ = supabase.from('students').select('*').eq('class_id', classId).order('name');
     if (!isAdmin) studentsQ.eq('teacher_id', user!.id);
 
     const [studentsRes, subjectsRes] = await Promise.all([
       studentsQ,
       levelId
-        ? supabase
-          .from('level_subjects')
-          .select('subject:subjects(*)')
-          .eq('level_id', levelId)
+        ? supabase.from('level_subjects').select('subject:subjects(*)').eq('level_id', levelId)
         : Promise.resolve({ data: [] }),
     ]);
 
     const studentList: Student[] = studentsRes.data ?? [];
     const subjectList: Subject[] = ((subjectsRes.data ?? []) as any[])
-      .map(ls => ls.subject)
+      .map((ls) => ls.subject)
       .filter(Boolean);
 
     setStudents(studentList);
     setSubjects(subjectList);
     // Rows are initialised empty here; saved scores fill them via the next effect
-    setRows(studentList.map(s => ({ studentId: s.id, studentName: s.name, scores: {} })));
+    setRows(studentList.map((s) => ({ studentId: s.id, studentName: s.name, scores: {} })));
     setSavedScores({});
     setSubjectsLoading(false);
   }
@@ -173,8 +169,8 @@ export default function ScoreInput() {
     setSavedScores(map);
 
     // Pre-fill rows with saved scores (as string values for the inputs)
-    setRows(prev =>
-      prev.map(row => ({
+    setRows((prev) =>
+      prev.map((row) => ({
         ...row,
         scores: Object.fromEntries(
           Object.entries(map[row.studentId] ?? {}).map(([sid, val]) => [sid, String(val)])
@@ -187,8 +183,8 @@ export default function ScoreInput() {
 
   // ── Score input handler ───────────────────────────────────────────────────
   function setScore(studentId: string, subjectId: string, value: string) {
-    setRows(prev =>
-      prev.map(r =>
+    setRows((prev) =>
+      prev.map((r) =>
         r.studentId === studentId ? { ...r, scores: { ...r.scores, [subjectId]: value } } : r
       )
     );
@@ -255,15 +251,19 @@ export default function ScoreInput() {
 
     // Compute missing scores after save
     const missing: MissingEntry[] = rows
-      .map(row => {
-        const missingSubjects = subjects.filter(sub => {
+      .map((row) => {
+        const missingSubjects = subjects.filter((sub) => {
           const val = row.scores[sub.id] ?? '';
           const num = parseFloat(val);
           return val === '' || isNaN(num) || num < 0 || num > 100;
         });
-        return { studentId: row.studentId, studentName: row.studentName, subjects: missingSubjects };
+        return {
+          studentId: row.studentId,
+          studentName: row.studentName,
+          subjects: missingSubjects,
+        };
       })
-      .filter(e => e.subjects.length > 0);
+      .filter((e) => e.subjects.length > 0);
 
     if (missing.length > 0) {
       setMissingEntries(missing);
@@ -279,19 +279,26 @@ export default function ScoreInput() {
     setAddingStudent(true);
     const { data, error: err } = await supabase
       .from('students')
-      .insert({ name: newStudentName.trim(), class_id: selectedClassId, teacher_id: user!.id, school_id: schoolId })
+      .insert({
+        name: newStudentName.trim(),
+        class_id: selectedClassId,
+        teacher_id: user!.id,
+        school_id: schoolId,
+      })
       .select()
       .single();
     if (!err && data) {
       const updated = [...students, data].sort((a, b) => a.name.localeCompare(b.name));
       setStudents(updated);
-      setRows(updated.map(s => ({
-        studentId: s.id,
-        studentName: s.name,
-        scores: Object.fromEntries(
-          Object.entries(savedScores[s.id] ?? {}).map(([sid, v]) => [sid, String(v)])
-        ),
-      })));
+      setRows(
+        updated.map((s) => ({
+          studentId: s.id,
+          studentName: s.name,
+          scores: Object.fromEntries(
+            Object.entries(savedScores[s.id] ?? {}).map(([sid, v]) => [sid, String(v)])
+          ),
+        }))
+      );
       setNewStudentName('');
       setShowAddStudent(false);
     }
@@ -301,9 +308,9 @@ export default function ScoreInput() {
   // ── Delete student ────────────────────────────────────────────────────────
   async function handleDeleteStudent(id: string) {
     await supabase.from('students').delete().eq('id', id);
-    const updated = students.filter(s => s.id !== id);
+    const updated = students.filter((s) => s.id !== id);
     setStudents(updated);
-    setRows(prev => prev.filter(r => r.studentId !== id));
+    setRows((prev) => prev.filter((r) => r.studentId !== id));
   }
 
   // ── Inline name edit ──────────────────────────────────────────────────────
@@ -324,8 +331,12 @@ export default function ScoreInput() {
       .update({ name: trimmed })
       .eq('id', editingStudentId);
     if (!err) {
-      setStudents(prev => prev.map(s => s.id === editingStudentId ? { ...s, name: trimmed } : s));
-      setRows(prev => prev.map(r => r.studentId === editingStudentId ? { ...r, studentName: trimmed } : r));
+      setStudents((prev) =>
+        prev.map((s) => (s.id === editingStudentId ? { ...s, name: trimmed } : s))
+      );
+      setRows((prev) =>
+        prev.map((r) => (r.studentId === editingStudentId ? { ...r, studentName: trimmed } : r))
+      );
     }
     setEditingStudentId(null);
   }
@@ -355,7 +366,7 @@ export default function ScoreInput() {
   function isMissingCell(studentId: string, subjectId: string): boolean {
     if (!highlightMissing) return false;
     return !!missingEntries.find(
-      e => e.studentId === studentId && e.subjects.some(s => s.id === subjectId)
+      (e) => e.studentId === studentId && e.subjects.some((s) => s.id === subjectId)
     );
   }
 
@@ -385,10 +396,12 @@ export default function ScoreInput() {
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 mb-5">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex-1 min-w-48">
-            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">Class</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">
+              Class
+            </label>
             <select
               value={selectedClassId}
-              onChange={e => {
+              onChange={(e) => {
                 setSelectedClassId(e.target.value);
                 setSaveError('');
                 setSaveSuccess(false);
@@ -397,19 +410,22 @@ export default function ScoreInput() {
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">— Select a class —</option>
-              {classes.map(c => (
+              {classes.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}{(c as any).level?.name ? ` (${(c as any).level.name})` : ''}
+                  {c.name}
+                  {(c as any).level?.name ? ` (${(c as any).level.name})` : ''}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="flex-1 min-w-40">
-            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">Term</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">
+              Term
+            </label>
             <select
               value={selectedTerm}
-              onChange={e => {
+              onChange={(e) => {
                 setSelectedTerm(e.target.value);
                 setSaveError('');
                 setSaveSuccess(false);
@@ -417,7 +433,9 @@ export default function ScoreInput() {
               }}
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {TERMS.map(t => <option key={t}>{t}</option>)}
+              {TERMS.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
             </select>
           </div>
 
@@ -472,8 +490,8 @@ export default function ScoreInput() {
             <input
               type="text"
               value={newStudentName}
-              onChange={e => setNewStudentName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleAddStudent()}
+              onChange={(e) => setNewStudentName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleAddStudent()}
               placeholder="Student full name..."
               className="flex-1 min-w-48 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50"
             />
@@ -517,13 +535,18 @@ export default function ScoreInput() {
         <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4">
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-amber-800">Missing learning areas highlighted below</p>
+            <p className="text-sm font-medium text-amber-800">
+              Missing learning areas highlighted below
+            </p>
             <p className="text-xs text-amber-600 mt-0.5">
               Fill in the highlighted cells or dismiss if the student was absent.
             </p>
           </div>
           <button
-            onClick={() => { setHighlightMissing(false); setMissingEntries([]); }}
+            onClick={() => {
+              setHighlightMissing(false);
+              setMissingEntries([]);
+            }}
             className="p-1 text-amber-500 hover:text-amber-700 rounded transition shrink-0"
           >
             <X className="w-4 h-4" />
@@ -538,12 +561,16 @@ export default function ScoreInput() {
           {!isAdmin && classes.length === 0 ? (
             <>
               <p className="font-medium text-slate-600">No class assigned yet</p>
-              <p className="text-sm text-slate-400 mt-1">Ask your school admin to assign you to a class.</p>
+              <p className="text-sm text-slate-400 mt-1">
+                Ask your school admin to assign you to a class.
+              </p>
             </>
           ) : (
             <>
               <p className="font-medium text-slate-600">Select a class to begin</p>
-              <p className="text-sm text-slate-400 mt-1">Subjects load automatically from the class curriculum level.</p>
+              <p className="text-sm text-slate-400 mt-1">
+                Subjects load automatically from the class curriculum level.
+              </p>
             </>
           )}
         </div>
@@ -562,7 +589,10 @@ export default function ScoreInput() {
           <p className="text-sm text-slate-400 mt-1">Use "Add Student" above to enrol students.</p>
         </div>
       ) : (
-        <div id="score-table" className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div
+          id="score-table"
+          className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden"
+        >
           {/* Legend */}
           <div className="flex items-center gap-4 px-5 py-3 border-b border-slate-100 bg-slate-50/60">
             <span className="text-xs text-slate-500 font-medium">Legend:</span>
@@ -580,9 +610,14 @@ export default function ScoreInput() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50">
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-700 min-w-52">Student</th>
-                  {subjects.map(sub => (
-                    <th key={sub.id} className="text-center px-3 py-3.5 font-semibold text-slate-700 min-w-28">
+                  <th className="text-left px-5 py-3.5 font-semibold text-slate-700 min-w-52">
+                    Student
+                  </th>
+                  {subjects.map((sub) => (
+                    <th
+                      key={sub.id}
+                      className="text-center px-3 py-3.5 font-semibold text-slate-700 min-w-28"
+                    >
                       {sub.name}
                     </th>
                   ))}
@@ -590,7 +625,7 @@ export default function ScoreInput() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {rows.map(row => (
+                {rows.map((row) => (
                   <tr key={row.studentId} className="hover:bg-slate-50/40 transition-colors group">
                     {/* Student name cell */}
                     <td className="px-5 py-3">
@@ -605,8 +640,8 @@ export default function ScoreInput() {
                             ref={editInputRef}
                             type="text"
                             value={editingName}
-                            onChange={e => setEditingName(e.target.value)}
-                            onKeyDown={e => {
+                            onChange={(e) => setEditingName(e.target.value)}
+                            onKeyDown={(e) => {
                               if (e.key === 'Enter') commitEdit();
                               if (e.key === 'Escape') cancelEdit();
                             }}
@@ -615,7 +650,9 @@ export default function ScoreInput() {
                           />
                         ) : (
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-medium text-slate-900 truncate">{row.studentName}</span>
+                            <span className="font-medium text-slate-900 truncate">
+                              {row.studentName}
+                            </span>
                             <button
                               onClick={() => startEdit(row.studentId, row.studentName)}
                               className="p-1 text-slate-300 hover:text-blue-500 rounded transition opacity-0 group-hover:opacity-100 shrink-0"
@@ -629,7 +666,7 @@ export default function ScoreInput() {
                     </td>
 
                     {/* Score cells */}
-                    {subjects.map(sub => {
+                    {subjects.map((sub) => {
                       const missing = isMissingCell(row.studentId, sub.id);
                       const saved = isSavedCell(row.studentId, sub.id);
                       return (
@@ -640,14 +677,15 @@ export default function ScoreInput() {
                             max="100"
                             step="0.5"
                             value={row.scores[sub.id] ?? ''}
-                            onChange={e => setScore(row.studentId, sub.id, e.target.value)}
+                            onChange={(e) => setScore(row.studentId, sub.id, e.target.value)}
                             placeholder="—"
-                            className={`w-20 text-center border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-colors ${missing
+                            className={`w-20 text-center border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-colors ${
+                              missing
                                 ? 'border-amber-300 bg-amber-50 focus:ring-amber-400'
                                 : saved
                                   ? 'border-blue-200 bg-blue-50 focus:ring-blue-500'
                                   : 'border-slate-200 bg-white focus:ring-blue-500'
-                              }`}
+                            }`}
                           />
                         </td>
                       );
@@ -656,10 +694,12 @@ export default function ScoreInput() {
                     {/* Actions */}
                     <td className="px-3 py-3 text-center">
                       <button
-                        onClick={() => setDeleteStudentTarget({
-                          id: row.studentId,
-                          name: row.studentName
-                        })}
+                        onClick={() =>
+                          setDeleteStudentTarget({
+                            id: row.studentId,
+                            name: row.studentName,
+                          })
+                        }
                         className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
                         title="Remove student"
                       >
@@ -674,7 +714,8 @@ export default function ScoreInput() {
 
           <div className="px-5 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
             <p className="text-sm text-slate-500">
-              {students.length} student{students.length !== 1 ? 's' : ''} · {selectedClass?.name} · {selectedTerm}
+              {students.length} student{students.length !== 1 ? 's' : ''} · {selectedClass?.name} ·{' '}
+              {selectedTerm}
             </p>
             <button
               onClick={handleSave}
@@ -699,7 +740,9 @@ export default function ScoreInput() {
               </div>
               <div>
                 <h2 className="font-bold text-slate-900">Missing Learning Areas</h2>
-                <p className="text-xs text-slate-500 mt-0.5">{selectedTerm} · {selectedClass?.name}</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {selectedTerm} · {selectedClass?.name}
+                </p>
               </div>
             </div>
 
@@ -709,11 +752,13 @@ export default function ScoreInput() {
                 The following students have learning areas with no score recorded:
               </p>
               <div className="space-y-3">
-                {missingEntries.map(entry => (
+                {missingEntries.map((entry) => (
                   <div key={entry.studentId} className="bg-slate-50 rounded-xl px-4 py-3">
-                    <p className="text-sm font-semibold text-slate-900 mb-1.5">{entry.studentName}</p>
+                    <p className="text-sm font-semibold text-slate-900 mb-1.5">
+                      {entry.studentName}
+                    </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {entry.subjects.map(sub => (
+                      {entry.subjects.map((sub) => (
                         <span
                           key={sub.id}
                           className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium"
@@ -748,21 +793,16 @@ export default function ScoreInput() {
       {deleteStudentTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
-
-            <h3 className="text-lg font-bold text-slate-900 mb-2">
-              Remove Student
-            </h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Remove Student</h3>
 
             <p className="text-sm text-slate-600 mb-4">
-              Remove <span className="font-semibold">"{deleteStudentTarget.name}"</span> from this class?
+              Remove <span className="font-semibold">"{deleteStudentTarget.name}"</span> from this
+              class?
               <br />
-              <span className="text-xs text-red-500">
-                All their scores will also be deleted.
-              </span>
+              <span className="text-xs text-red-500">All their scores will also be deleted.</span>
             </p>
 
             <div className="flex gap-2 justify-center">
-
               <button
                 onClick={() => setDeleteStudentTarget(null)}
                 className="px-4 py-2 rounded-lg border border-slate-200 text-sm"
@@ -780,7 +820,6 @@ export default function ScoreInput() {
               >
                 Remove
               </button>
-
             </div>
           </div>
         </div>

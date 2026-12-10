@@ -100,13 +100,55 @@ function ProtectedRoutes() {
         <Route path="/progress" element={<StudentProgress />} />
         <Route path="/merit-list" element={<MeritList />} />
 
-        <Route path="/admin/results" element={<AdminRoute><AdminResults /></AdminRoute>} />
-        <Route path="/admin/teachers" element={<AdminRoute><AdminTeachers /></AdminRoute>} />
-        <Route path="/admin/subjects" element={<AdminRoute><AdminSubjects /></AdminRoute>} />
-        <Route path="/admin/levels" element={<AdminRoute><AdminLevels /></AdminRoute>} />
-        <Route path="/admin/classes" element={<AdminRoute><AdminClasses /></AdminRoute>} />
+        <Route
+          path="/admin/results"
+          element={
+            <AdminRoute>
+              <AdminResults />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/teachers"
+          element={
+            <AdminRoute>
+              <AdminTeachers />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/subjects"
+          element={
+            <AdminRoute>
+              <AdminSubjects />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/levels"
+          element={
+            <AdminRoute>
+              <AdminLevels />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/classes"
+          element={
+            <AdminRoute>
+              <AdminClasses />
+            </AdminRoute>
+          }
+        />
 
-        <Route path="/superadmin" element={<SuperAdminRoute><SuperAdminDashboard /></SuperAdminRoute>} />
+        <Route
+          path="/superadmin"
+          element={
+            <SuperAdminRoute>
+              <SuperAdminDashboard />
+            </SuperAdminRoute>
+          }
+        />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

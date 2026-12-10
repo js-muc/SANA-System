@@ -11,7 +11,13 @@ type AuthContextType = {
   school: School | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, name: string, schoolId: string, role: 'teacher' | 'admin') => Promise<{ error: string | null }>;
+  signUp: (
+    email: string,
+    password: string,
+    name: string,
+    schoolId: string,
+    role: 'teacher' | 'admin'
+  ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 };
 
@@ -74,7 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     // 2. Auth state change listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
 
@@ -105,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     password: string,
     name: string,
     schoolId: string,
-    role: 'teacher' | 'admin',
+    role: 'teacher' | 'admin'
   ): Promise<{ error: string | null }> {
     const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) return { error: error.message };
@@ -135,7 +143,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, school, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider
+      value={{ user, session, profile, school, loading, signIn, signUp, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   );

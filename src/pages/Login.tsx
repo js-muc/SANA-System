@@ -24,11 +24,15 @@ export default function Login() {
   useEffect(() => {
     if (mode === 'signup') {
       setLoadingSchools(true);
-      supabase.from('schools').select('*').order('name').then(({ data }) => {
-        setSchools(data ?? []);
-        if (data && data.length > 0) setSchoolId(data[0].id);
-        setLoadingSchools(false);
-      });
+      supabase
+        .from('schools')
+        .select('*')
+        .order('name')
+        .then(({ data }) => {
+          setSchools(data ?? []);
+          if (data && data.length > 0) setSchoolId(data[0].id);
+          setLoadingSchools(false);
+        });
     }
   }, [mode]);
 
@@ -76,17 +80,27 @@ export default function Login() {
           <div className="flex bg-white/5 rounded-xl p-1 mb-6">
             <button
               className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-white'
+                mode === 'login'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
               }`}
-              onClick={() => { setMode('login'); setError(''); }}
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
             >
               Sign In
             </button>
             <button
               className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                mode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-white'
+                mode === 'signup'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
               }`}
-              onClick={() => { setMode('signup'); setError(''); }}
+              onClick={() => {
+                setMode('signup');
+                setError('');
+              }}
             >
               Create Account
             </button>
@@ -95,11 +109,13 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">Full Name</label>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
+                  Full Name
+                </label>
                 <input
                   type="text"
                   value={name}
-                  onChange={e => setName(e.target.value)}
+                  onChange={(e) => setName(e.target.value)}
                   required
                   placeholder="Jane Muthoni"
                   className="w-full bg-white/5 border border-white/10 text-white placeholder-slate-500 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
@@ -108,11 +124,13 @@ export default function Login() {
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">Email</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
+                Email
+              </label>
               <input
                 type="email"
                 value={email}
-                onChange={e => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value)}
                 required
                 placeholder="teacher@school.ac.ke"
                 className="w-full bg-white/5 border border-white/10 text-white placeholder-slate-500 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
@@ -120,12 +138,14 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">Password</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
+                Password
+              </label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={6}
                   placeholder="••••••••"
@@ -143,7 +163,9 @@ export default function Login() {
 
             {mode === 'signup' && (
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">School</label>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
+                  School
+                </label>
                 {loadingSchools ? (
                   <div className="flex items-center gap-2 py-3 px-4 bg-white/5 border border-white/10 rounded-xl">
                     <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
@@ -152,16 +174,18 @@ export default function Login() {
                 ) : schools.length === 0 ? (
                   <div className="flex items-center gap-2 py-3 px-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
                     <School className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span className="text-sm text-amber-400">No schools registered yet. Contact your system administrator.</span>
+                    <span className="text-sm text-amber-400">
+                      No schools registered yet. Contact your system administrator.
+                    </span>
                   </div>
                 ) : (
                   <select
                     value={schoolId}
-                    onChange={e => setSchoolId(e.target.value)}
+                    onChange={(e) => setSchoolId(e.target.value)}
                     required
                     className="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
                   >
-                    {schools.map(s => (
+                    {schools.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
@@ -174,9 +198,11 @@ export default function Login() {
 
             {mode === 'signup' && (
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">Role</label>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
+                  Role
+                </label>
                 <div className="flex gap-3">
-                  {(['teacher', 'admin'] as const).map(r => (
+                  {(['teacher', 'admin'] as const).map((r) => (
                     <button
                       key={r}
                       type="button"
@@ -193,7 +219,8 @@ export default function Login() {
                 </div>
                 {role === 'admin' && (
                   <p className="text-xs text-amber-400 mt-1.5">
-                    Admin accounts require approval from the system administrator before access is granted.
+                    Admin accounts require approval from the system administrator before access is
+                    granted.
                   </p>
                 )}
               </div>

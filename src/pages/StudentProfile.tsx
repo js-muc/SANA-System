@@ -50,7 +50,11 @@ export default function StudentProfile() {
     if (!user || !id) return;
     async function load() {
       const studentQ = supabase.from('students').select('*, class:classes(*)').eq('id', id!);
-      const scoresQ = supabase.from('scores').select('*, subject:subjects(*)').eq('student_id', id!).order('created_at');
+      const scoresQ = supabase
+        .from('scores')
+        .select('*, subject:subjects(*)')
+        .eq('student_id', id!)
+        .order('created_at');
       if (!isAdmin) {
         studentQ.eq('teacher_id', user!.id);
         scoresQ.eq('teacher_id', user!.id);
@@ -63,23 +67,24 @@ export default function StudentProfile() {
     load();
   }, [user, id]);
 
-  const risk = useMemo(() => id ? analyzeStudent(id, scores) : null, [id, scores]);
+  const risk = useMemo(() => (id ? analyzeStudent(id, scores) : null), [id, scores]);
 
   // Per-subject trend lines
   const subjectTrendData = useMemo(() => {
     if (!risk) return [];
-    return risk.subjectPerformances.map(sp => ({
+    return risk.subjectPerformances.map((sp) => ({
       name: sp.subjectName,
       data: sp.scores.map((s, i) => ({ entry: `#${i + 1}`, score: s })),
     }));
   }, [risk]);
 
   // Radar data
-  const radarData = useMemo(() =>
-    risk?.subjectPerformances.map(sp => ({
-      subject: sp.subjectName.slice(0, 4),
-      score: sp.average,
-    })) ?? [],
+  const radarData = useMemo(
+    () =>
+      risk?.subjectPerformances.map((sp) => ({
+        subject: sp.subjectName.slice(0, 4),
+        score: sp.average,
+      })) ?? [],
     [risk]
   );
 
@@ -92,9 +97,7 @@ export default function StudentProfile() {
   }
 
   if (!student || !risk) {
-    return (
-      <div className="p-6 text-center text-slate-500">Student not found.</div>
-    );
+    return <div className="p-6 text-center text-slate-500">Student not found.</div>;
   }
 
   const colors = getRiskColor(risk.riskLevel);
@@ -114,16 +117,22 @@ export default function StudentProfile() {
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-5">
         <div className="flex items-start gap-4">
           <div className="w-14 h-14 rounded-2xl bg-blue-100 flex items-center justify-center shrink-0">
-            <span className="text-2xl font-bold text-blue-700">{student.name.charAt(0).toUpperCase()}</span>
+            <span className="text-2xl font-bold text-blue-700">
+              {student.name.charAt(0).toUpperCase()}
+            </span>
           </div>
           <div className="flex-1 min-w-0">
             <h1 className="text-xl font-bold text-slate-900">{student.name}</h1>
-            <p className="text-slate-500 text-sm mt-0.5">{(student as any).class?.name ?? 'No class assigned'}</p>
+            <p className="text-slate-500 text-sm mt-0.5">
+              {(student as any).class?.name ?? 'No class assigned'}
+            </p>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <span className={`text-xs font-semibold px-3 py-1.5 rounded-full ${colors.badge}`}>
                 {RISK_LABELS[risk.riskLevel]}
               </span>
-              <span className={`text-xs font-bold px-3 py-1.5 rounded-full ${getCBCColor(risk.cbcLevel)}`}>
+              <span
+                className={`text-xs font-bold px-3 py-1.5 rounded-full ${getCBCColor(risk.cbcLevel)}`}
+              >
                 CBC: {risk.cbcLevel}
               </span>
               <span className="text-xs text-slate-500 px-3 py-1.5 bg-slate-100 rounded-full">
@@ -178,7 +187,7 @@ export default function StudentProfile() {
           <p className="text-slate-400 text-sm">No scores recorded yet.</p>
         ) : (
           <div className="space-y-3">
-            {risk.subjectPerformances.map(sp => (
+            {risk.subjectPerformances.map((sp) => (
               <div key={sp.subjectId}>
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -186,7 +195,9 @@ export default function StudentProfile() {
                     <TrendIcon trend={sp.trend} />
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${getCBCColor(sp.cbcLevel)}`}>
+                    <span
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full ${getCBCColor(sp.cbcLevel)}`}
+                    >
                       {sp.cbcLevel}
                     </span>
                     <span className="text-sm font-semibold text-slate-700">{sp.average}%</span>
@@ -195,9 +206,13 @@ export default function StudentProfile() {
                 <div className="w-full bg-slate-100 rounded-full h-2">
                   <div
                     className={`h-2 rounded-full transition-all ${
-                      sp.average >= 80 ? 'bg-emerald-500' :
-                      sp.average >= 60 ? 'bg-blue-500' :
-                      sp.average >= 40 ? 'bg-amber-500' : 'bg-red-500'
+                      sp.average >= 80
+                        ? 'bg-emerald-500'
+                        : sp.average >= 60
+                          ? 'bg-blue-500'
+                          : sp.average >= 40
+                            ? 'bg-amber-500'
+                            : 'bg-red-500'
                     }`}
                     style={{ width: `${sp.average}%` }}
                   />
@@ -209,7 +224,7 @@ export default function StudentProfile() {
       </div>
 
       {/* Charts */}
-      {subjectTrendData.length > 0 && subjectTrendData.some(s => s.data.length >= 2) && (
+      {subjectTrendData.length > 0 && subjectTrendData.some((s) => s.data.length >= 2) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Radar */}
           {radarData.length >= 3 && (
@@ -219,7 +234,14 @@ export default function StudentProfile() {
                 <RadarChart data={radarData}>
                   <PolarGrid stroke="#e2e8f0" />
                   <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <Radar name="Score" dataKey="score" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.15} strokeWidth={2} />
+                  <Radar
+                    name="Score"
+                    dataKey="score"
+                    stroke="#3b82f6"
+                    fill="#3b82f6"
+                    fillOpacity={0.15}
+                    strokeWidth={2}
+                  />
                 </RadarChart>
               </ResponsiveContainer>
             </div>
@@ -231,11 +253,17 @@ export default function StudentProfile() {
             <ResponsiveContainer width="100%" height={220}>
               <LineChart>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="entry" allowDuplicatedCategory={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                <XAxis
+                  dataKey="entry"
+                  allowDuplicatedCategory={false}
+                  tick={{ fontSize: 11, fill: '#94a3b8' }}
+                />
                 <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }} />
+                <Tooltip
+                  contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }}
+                />
                 {subjectTrendData
-                  .filter(s => s.data.length >= 2)
+                  .filter((s) => s.data.length >= 2)
                   .map((s, i) => {
                     const palette = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
                     return (
@@ -275,22 +303,30 @@ export default function StudentProfile() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {scores.map(s => {
-                  const sp = risk.subjectPerformances.find(sp => sp.subjectId === s.subject_id);
+                {scores.map((s) => {
+                  const sp = risk.subjectPerformances.find((sp) => sp.subjectId === s.subject_id);
                   return (
                     <tr key={s.id} className="hover:bg-slate-50/50">
-                      <td className="px-5 py-3 text-slate-900">{(s as any).subject?.name ?? '—'}</td>
+                      <td className="px-5 py-3 text-slate-900">
+                        {(s as any).subject?.name ?? '—'}
+                      </td>
                       <td className="px-5 py-3 font-semibold text-slate-900">{s.score}%</td>
                       <td className="px-5 py-3">
                         {sp && (
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${getCBCColor(sp.cbcLevel)}`}>
+                          <span
+                            className={`text-xs font-bold px-2 py-0.5 rounded-full ${getCBCColor(sp.cbcLevel)}`}
+                          >
                             {sp.cbcLevel}
                           </span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-slate-500">{s.term}</td>
                       <td className="px-5 py-3 text-slate-400">
-                        {new Date(s.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        {new Date(s.created_at).toLocaleDateString('en-KE', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
                       </td>
                     </tr>
                   );
