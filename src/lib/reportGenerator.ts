@@ -91,13 +91,18 @@ function generateTeacherComment(risk: StudentRisk, studentName: string): string 
   const levelDesc = levelMap[subLevel] ?? 'In Progress';
 
   if (risk.riskLevel === 'critical') {
-    const weakSubjects = risk.subjectPerformances.filter(s => s.cbcLevel === 'BE').map(s => s.subjectName);
-    const subjectText = weakSubjects.length > 0 ? ` particularly in ${weakSubjects.join(' and ')}` : '';
+    const weakSubjects = risk.subjectPerformances
+      .filter((s) => s.cbcLevel === 'BE')
+      .map((s) => s.subjectName);
+    const subjectText =
+      weakSubjects.length > 0 ? ` particularly in ${weakSubjects.join(' and ')}` : '';
     return `${firstName} is performing at ${levelDesc} level with an overall average of ${avg}%. The learner requires urgent intervention${subjectText}. A parent-teacher conference is strongly recommended to develop a targeted support plan.`;
   }
 
   if (risk.riskLevel === 'at-risk') {
-    const declining = risk.subjectPerformances.filter(s => s.trend === 'declining').map(s => s.subjectName);
+    const declining = risk.subjectPerformances
+      .filter((s) => s.trend === 'declining')
+      .map((s) => s.subjectName);
     if (declining.length > 0) {
       return `${firstName} is performing at ${levelDesc} level with an overall average of ${avg}%. Declining performance in ${declining.join(' and ')} requires attention. Additional support and consistent monitoring are recommended this term.`;
     }
@@ -120,7 +125,7 @@ export function generateReportCard(
   student: Student,
   risk: StudentRisk,
   term: string,
-  year?: string,
+  year?: string
 ): ReportCard {
   return {
     student,
@@ -134,9 +139,12 @@ export function generateReportCard(
 
 export function getRiskLabel(risk: StudentRisk['riskLevel']): string {
   switch (risk) {
-    case 'safe':     return 'No Intervention Needed';
-    case 'at-risk':  return 'Monitoring Required';
-    case 'critical': return 'Immediate Intervention';
+    case 'safe':
+      return 'No Intervention Needed';
+    case 'at-risk':
+      return 'Monitoring Required';
+    case 'critical':
+      return 'Immediate Intervention';
   }
 }
 
@@ -145,7 +153,7 @@ export function buildOpenAIPayload(
   student: Student,
   risk: StudentRisk,
   term: string,
-  year: string,
+  year: string
 ): OpenAICommentPayload {
   return {
     studentName: student.name,
@@ -155,7 +163,7 @@ export function buildOpenAIPayload(
     overallAverage: risk.overallAverage,
     cbcLevel: risk.cbcLevel,
     cbcSubLevel: risk.cbcSubLevel,
-    subjects: risk.subjectPerformances.map(sp => ({
+    subjects: risk.subjectPerformances.map((sp) => ({
       name: sp.subjectName,
       score: sp.average,
       cbcLevel: sp.cbcLevel,

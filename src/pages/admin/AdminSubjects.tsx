@@ -4,9 +4,22 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
-  Plus, Trash2, Pencil, Check, X, Search, BookOpen,
-  Layers, Atom, ChevronRight, ChevronDown, AlertCircle,
-  CheckCircle2, GripVertical, FolderOpen, Folder,
+  Plus,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  Search,
+  BookOpen,
+  Layers,
+  Atom,
+  ChevronRight,
+  ChevronDown,
+  AlertCircle,
+  CheckCircle2,
+  GripVertical,
+  FolderOpen,
+  Folder,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Subject, Strand, SubStrand } from '../../lib/supabase';
@@ -33,11 +46,17 @@ function InlineEdit({
   const [saving, setSaving] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
 
   async function commit() {
     const t = val.trim();
-    if (!t || t === value) { onCancel(); return; }
+    if (!t || t === value) {
+      onCancel();
+      return;
+    }
     setSaving(true);
     await onCommit(t);
     setSaving(false);
@@ -48,8 +67,8 @@ function InlineEdit({
       <input
         ref={ref}
         value={val}
-        onChange={e => setVal(e.target.value)}
-        onKeyDown={e => {
+        onChange={(e) => setVal(e.target.value)}
+        onKeyDown={(e) => {
           if (e.key === 'Enter') commit();
           if (e.key === 'Escape') onCancel();
         }}
@@ -62,9 +81,11 @@ function InlineEdit({
         disabled={saving}
         className="w-6 h-6 flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition shrink-0"
       >
-        {saving
-          ? <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
-          : <Check className="w-3 h-3" />}
+        {saving ? (
+          <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
+        ) : (
+          <Check className="w-3 h-3" />
+        )}
       </button>
       <button
         onClick={onCancel}
@@ -91,7 +112,9 @@ function QuickAdd({
   const [adding, setAdding] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { if (autoFocus) ref.current?.focus(); }, [autoFocus]);
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus();
+  }, [autoFocus]);
 
   async function submit() {
     const t = val.trim();
@@ -108,8 +131,8 @@ function QuickAdd({
       <input
         ref={ref}
         value={val}
-        onChange={e => setVal(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && submit()}
+        onChange={(e) => setVal(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && submit()}
         placeholder={placeholder}
         className="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
       />
@@ -118,9 +141,11 @@ function QuickAdd({
         disabled={adding || !val.trim()}
         className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-xl transition shadow-sm shrink-0"
       >
-        {adding
-          ? <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
-          : <Plus className="w-3 h-3" />}
+        {adding ? (
+          <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
+        ) : (
+          <Plus className="w-3 h-3" />
+        )}
         Add
       </button>
     </div>
@@ -132,7 +157,8 @@ function QuickAdd({
 function CountPill({ n, label }: { n: number; label: string }) {
   return (
     <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap">
-      {n} {label}{n !== 1 ? 's' : ''}
+      {n} {label}
+      {n !== 1 ? 's' : ''}
     </span>
   );
 }
@@ -169,7 +195,7 @@ export default function AdminSubjects() {
     id: string;
     name: string;
     type: 'subject' | 'strand' | 'substrand';
-  }   | null>(null);
+  } | null>(null);
 
   // ── Load ────────────────────────────────────────────────────────────────────
   const load = useCallback(async () => {
@@ -184,7 +210,9 @@ export default function AdminSubjects() {
     setLoading(false);
   }, [schoolId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function toast(type: Flash['type'], msg: string) {
     setFlash({ type, msg });
@@ -192,17 +220,19 @@ export default function AdminSubjects() {
   }
 
   function toggleSubject(id: string) {
-    setOpenSubjects(prev => {
+    setOpenSubjects((prev) => {
       const n = new Set(prev);
-      if (n.has(id)) n.delete(id); else n.add(id);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
       return n;
     });
   }
 
   function toggleStrand(id: string) {
-    setOpenStrands(prev => {
+    setOpenStrands((prev) => {
       const n = new Set(prev);
-      if (n.has(id)) n.delete(id); else n.add(id);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
       return n;
     });
   }
@@ -211,114 +241,145 @@ export default function AdminSubjects() {
 
   async function addSubject(name: string) {
     const { data, error } = await supabase
-      .from('subjects').insert({ name, school_id: schoolId }).select().single();
-    if (error) { toast('error', error.message.includes('unique') ? `"${name}" already exists.` : error.message); return; }
+      .from('subjects')
+      .insert({ name, school_id: schoolId })
+      .select()
+      .single();
+    if (error) {
+      toast(
+        'error',
+        error.message.includes('unique') ? `"${name}" already exists.` : error.message
+      );
+      return;
+    }
     if (data) {
-      setSubjects(p => [...p, data].sort((a, b) => a.name.localeCompare(b.name)));
+      setSubjects((p) => [...p, data].sort((a, b) => a.name.localeCompare(b.name)));
       toast('success', `Learning area "${name}" added.`);
     }
   }
 
   async function renameSubject(id: string, name: string) {
     const { error } = await supabase.from('subjects').update({ name }).eq('id', id);
-    if (error) { toast('error', error.message); return; }
-    setSubjects(p => p.map(s => s.id === id ? { ...s, name } : s));
+    if (error) {
+      toast('error', error.message);
+      return;
+    }
+    setSubjects((p) => p.map((s) => (s.id === id ? { ...s, name } : s)));
     setEditingSubject(null);
     toast('success', 'Learning area renamed.');
   }
 
   async function deleteSubject(id: string, name: string) {
     const { error } = await supabase.from('subjects').delete().eq('id', id);
-    if (error) { toast('error', error.message); return; }
-    setSubjects(p => p.filter(s => s.id !== id));
-    setStrands(p => p.filter(s => s.subject_id !== id));
+    if (error) {
+      toast('error', error.message);
+      return;
+    }
+    setSubjects((p) => p.filter((s) => s.id !== id));
+    setStrands((p) => p.filter((s) => s.subject_id !== id));
     toast('success', `"${name}" deleted.`);
   }
 
   // ── Strand CRUD ─────────────────────────────────────────────────────────────
 
   async function addStrand(subjectId: string, name: string) {
-    const order = strands.filter(s => s.subject_id === subjectId).length;
+    const order = strands.filter((s) => s.subject_id === subjectId).length;
     const { data, error } = await supabase
       .from('strands')
       .insert({ name, subject_id: subjectId, school_id: schoolId, sort_order: order })
-      .select().single();
-    if (error) { toast('error', error.message.includes('unique') ? `"${name}" already exists.` : error.message); return; }
+      .select()
+      .single();
+    if (error) {
+      toast(
+        'error',
+        error.message.includes('unique') ? `"${name}" already exists.` : error.message
+      );
+      return;
+    }
     if (data) {
-      setStrands(p => [...p, data]);
-      if (!openSubjects.has(subjectId)) setOpenSubjects(p => new Set([...p, subjectId]));
+      setStrands((p) => [...p, data]);
+      if (!openSubjects.has(subjectId)) setOpenSubjects((p) => new Set([...p, subjectId]));
       toast('success', `Strand "${name}" added.`);
     }
   }
 
   async function renameStrand(id: string, name: string) {
     const { error } = await supabase.from('strands').update({ name }).eq('id', id);
-    if (error) { toast('error', error.message); return; }
-    setStrands(p => p.map(s => s.id === id ? { ...s, name } : s));
+    if (error) {
+      toast('error', error.message);
+      return;
+    }
+    setStrands((p) => p.map((s) => (s.id === id ? { ...s, name } : s)));
     setEditingStrand(null);
     toast('success', 'Strand renamed.');
   }
 
   async function deleteStrand(id: string, name: string) {
     const { error } = await supabase.from('strands').delete().eq('id', id);
-    if (error) { toast('error', error.message); return; }
-    setStrands(p => p.filter(s => s.id !== id));
-    setSubStrands(p => p.filter(ss => ss.strand_id !== id));
+    if (error) {
+      toast('error', error.message);
+      return;
+    }
+    setStrands((p) => p.filter((s) => s.id !== id));
+    setSubStrands((p) => p.filter((ss) => ss.strand_id !== id));
     toast('success', `Strand "${name}" deleted.`);
   }
 
   // ── Sub-strand CRUD ─────────────────────────────────────────────────────────
 
   async function addSubStrand(strandId: string, name: string) {
-    const order = subStrands.filter(ss => ss.strand_id === strandId).length;
+    const order = subStrands.filter((ss) => ss.strand_id === strandId).length;
     const { data, error } = await supabase
       .from('sub_strands')
       .insert({ name, strand_id: strandId, school_id: schoolId, sort_order: order })
-      .select().single();
-    if (error) { toast('error', error.message.includes('unique') ? `"${name}" already exists.` : error.message); return; }
+      .select()
+      .single();
+    if (error) {
+      toast(
+        'error',
+        error.message.includes('unique') ? `"${name}" already exists.` : error.message
+      );
+      return;
+    }
     if (data) {
-      setSubStrands(p => [...p, data]);
-      if (!openStrands.has(strandId)) setOpenStrands(p => new Set([...p, strandId]));
+      setSubStrands((p) => [...p, data]);
+      if (!openStrands.has(strandId)) setOpenStrands((p) => new Set([...p, strandId]));
       toast('success', `Sub-strand "${name}" added.`);
     }
   }
 
   async function renameSubStrand(id: string, name: string) {
     const { error } = await supabase.from('sub_strands').update({ name }).eq('id', id);
-    if (error) { toast('error', error.message); return; }
-    setSubStrands(p => p.map(ss => ss.id === id ? { ...ss, name } : ss));
+    if (error) {
+      toast('error', error.message);
+      return;
+    }
+    setSubStrands((p) => p.map((ss) => (ss.id === id ? { ...ss, name } : ss)));
     setEditingSubStrand(null);
     toast('success', 'Sub-strand renamed.');
   }
 
   async function deleteSubStrand(id: string, name: string) {
-    
-    const { data, error } = await supabase
-      .from('sub_strands')
-      .delete()
-      .eq('id', id)
-      .select();
- 
- console.log("DELETE RESULT:", { data, error });
+    const { data, error } = await supabase.from('sub_strands').delete().eq('id', id).select();
 
- if (error) {
-   toast('error', error.message);
-   return;
- }
+    console.log('DELETE RESULT:', { data, error });
 
- if (!data || data.length === 0) {
-   toast('error', 'Delete failed: no rows affected.');
-   return;
- }
-    setSubStrands(p => p.filter(ss => ss.id !== id));
+    if (error) {
+      toast('error', error.message);
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      toast('error', 'Delete failed: no rows affected.');
+      return;
+    }
+    setSubStrands((p) => p.filter((ss) => ss.id !== id));
     toast('success', `Sub-strand "${name}" deleted.`);
   }
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  const filtered = subjects.filter(s =>
-    s.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = subjects.filter((s) => s.name.toLowerCase().includes(search.toLowerCase()));
 
   const totalStrands = strands.length;
   const totalSubStrands = subStrands.length;
@@ -334,7 +395,8 @@ export default function AdminSubjects() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Curriculum Setup</h1>
             <p className="text-sm text-slate-500">
-              Manage learning areas, strands, and sub-strands. Teachers use this structure to track learner progress.
+              Manage learning areas, strands, and sub-strands. Teachers use this structure to track
+              learner progress.
             </p>
           </div>
         </div>
@@ -342,11 +404,29 @@ export default function AdminSubjects() {
         {/* Stats strip */}
         <div className="mt-4 flex gap-3 flex-wrap">
           {[
-            { icon: BookOpen, label: 'Learning Areas', count: subjects.length, color: 'bg-blue-50 text-blue-700 border-blue-100' },
-            { icon: Layers, label: 'Strands', count: totalStrands, color: 'bg-slate-50 text-slate-700 border-slate-100' },
-            { icon: Atom, label: 'Sub-strands', count: totalSubStrands, color: 'bg-slate-50 text-slate-700 border-slate-100' },
+            {
+              icon: BookOpen,
+              label: 'Learning Areas',
+              count: subjects.length,
+              color: 'bg-blue-50 text-blue-700 border-blue-100',
+            },
+            {
+              icon: Layers,
+              label: 'Strands',
+              count: totalStrands,
+              color: 'bg-slate-50 text-slate-700 border-slate-100',
+            },
+            {
+              icon: Atom,
+              label: 'Sub-strands',
+              count: totalSubStrands,
+              color: 'bg-slate-50 text-slate-700 border-slate-100',
+            },
           ].map(({ icon: Icon, label, count, color }) => (
-            <div key={label} className={`flex items-center gap-2.5 px-4 py-2 rounded-xl border ${color}`}>
+            <div
+              key={label}
+              className={`flex items-center gap-2.5 px-4 py-2 rounded-xl border ${color}`}
+            >
               <Icon className="w-4 h-4 opacity-70" />
               <span className="text-sm font-semibold">{count}</span>
               <span className="text-xs opacity-70">{label}</span>
@@ -357,14 +437,18 @@ export default function AdminSubjects() {
 
       {/* Flash toast */}
       {flash && (
-        <div className={`flex items-center gap-2.5 mb-5 px-4 py-3 rounded-xl border text-sm font-medium transition-all ${
-          flash.type === 'success'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-            : 'bg-red-50 border-red-200 text-red-600'
-        }`}>
-          {flash.type === 'success'
-            ? <CheckCircle2 className="w-4 h-4 shrink-0" />
-            : <AlertCircle className="w-4 h-4 shrink-0" />}
+        <div
+          className={`flex items-center gap-2.5 mb-5 px-4 py-3 rounded-xl border text-sm font-medium transition-all ${
+            flash.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-red-50 border-red-200 text-red-600'
+          }`}
+        >
+          {flash.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
           {flash.msg}
         </div>
       )}
@@ -374,7 +458,10 @@ export default function AdminSubjects() {
         <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
           Add New Learning Area
         </p>
-        <QuickAdd placeholder="e.g. Mathematics, English, Science & Technology…" onAdd={addSubject} />
+        <QuickAdd
+          placeholder="e.g. Mathematics, English, Science & Technology…"
+          onAdd={addSubject}
+        />
       </div>
 
       {/* Subject list */}
@@ -385,12 +472,14 @@ export default function AdminSubjects() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
             <input
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder="Search learning areas…"
               className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
             />
           </div>
-          <span className="text-xs text-slate-400 ml-auto">{filtered.length} of {subjects.length}</span>
+          <span className="text-xs text-slate-400 ml-auto">
+            {filtered.length} of {subjects.length}
+          </span>
         </div>
 
         {loading ? (
@@ -406,13 +495,15 @@ export default function AdminSubjects() {
               {subjects.length === 0 ? 'No learning areas yet' : 'No results for your search'}
             </p>
             <p className="text-xs text-slate-400 mt-1">
-              {subjects.length === 0 ? 'Add your first learning area above.' : 'Try a different keyword.'}
+              {subjects.length === 0
+                ? 'Add your first learning area above.'
+                : 'Try a different keyword.'}
             </p>
           </div>
         ) : (
           <ul className="divide-y divide-slate-50">
-            {filtered.map(subject => {
-              const subjectStrands = strands.filter(s => s.subject_id === subject.id);
+            {filtered.map((subject) => {
+              const subjectStrands = strands.filter((s) => s.subject_id === subject.id);
               const isOpen = openSubjects.has(subject.id);
               const isEditing = editingSubject === subject.id;
 
@@ -424,21 +515,25 @@ export default function AdminSubjects() {
                       onClick={() => toggleSubject(subject.id)}
                       className="text-slate-400 hover:text-slate-600 transition shrink-0"
                     >
-                      {isOpen
-                        ? <ChevronDown className="w-4 h-4" />
-                        : <ChevronRight className="w-4 h-4" />}
+                      {isOpen ? (
+                        <ChevronDown className="w-4 h-4" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4" />
+                      )}
                     </button>
 
                     <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
-                      {isOpen
-                        ? <FolderOpen className="w-4 h-4 text-blue-600" />
-                        : <Folder className="w-4 h-4 text-blue-500" />}
+                      {isOpen ? (
+                        <FolderOpen className="w-4 h-4 text-blue-600" />
+                      ) : (
+                        <Folder className="w-4 h-4 text-blue-500" />
+                      )}
                     </div>
 
                     {isEditing ? (
                       <InlineEdit
                         value={subject.name}
-                        onCommit={name => renameSubject(subject.id, name)}
+                        onCommit={(name) => renameSubject(subject.id, name)}
                         onCancel={() => setEditingSubject(null)}
                       />
                     ) : (
@@ -452,7 +547,14 @@ export default function AdminSubjects() {
                         <div className="flex items-center gap-2 text-[10px] text-slate-400">
                           <CountPill n={subjectStrands.length} label="strand" />
                           <span>·</span>
-                          <CountPill n={subjectStrands.reduce((acc, st) => acc + subStrands.filter(ss => ss.strand_id === st.id).length, 0)} label="sub-strand" />
+                          <CountPill
+                            n={subjectStrands.reduce(
+                              (acc, st) =>
+                                acc + subStrands.filter((ss) => ss.strand_id === st.id).length,
+                              0
+                            )}
+                            label="sub-strand"
+                          />
                         </div>
                       </div>
                     )}
@@ -463,12 +565,23 @@ export default function AdminSubjects() {
                           icon={Plus}
                           label="Add strand"
                           onClick={() => {
-                            setAddStrandInSubject(s => s === subject.id ? null : subject.id);
+                            setAddStrandInSubject((s) => (s === subject.id ? null : subject.id));
                             if (!openSubjects.has(subject.id)) toggleSubject(subject.id);
                           }}
                         />
-                        <ActionButton icon={Pencil} label="Rename" onClick={() => setEditingSubject(subject.id)} />
-                        <ActionButton icon={Trash2} label="Delete" danger onClick={() => setDeleteTarget({ id: subject.id, name: subject.name, type: 'subject' })} />
+                        <ActionButton
+                          icon={Pencil}
+                          label="Rename"
+                          onClick={() => setEditingSubject(subject.id)}
+                        />
+                        <ActionButton
+                          icon={Trash2}
+                          label="Delete"
+                          danger
+                          onClick={() =>
+                            setDeleteTarget({ id: subject.id, name: subject.name, type: 'subject' })
+                          }
+                        />
                       </div>
                     )}
                   </div>
@@ -482,10 +595,15 @@ export default function AdminSubjects() {
                           <Layers className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                           <QuickAdd
                             placeholder="New strand name… (e.g. Numbers, Geometry)"
-                            onAdd={async name => { await addStrand(subject.id, name); }}
+                            onAdd={async (name) => {
+                              await addStrand(subject.id, name);
+                            }}
                             autoFocus
                           />
-                          <button onClick={() => setAddStrandInSubject(null)} className="text-slate-400 hover:text-slate-600">
+                          <button
+                            onClick={() => setAddStrandInSubject(null)}
+                            className="text-slate-400 hover:text-slate-600"
+                          >
                             <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -494,7 +612,9 @@ export default function AdminSubjects() {
                       {subjectStrands.length === 0 && addStrandInSubject !== subject.id ? (
                         <div className="pl-14 pr-4 py-4">
                           <button
-                            onClick={() => { setAddStrandInSubject(subject.id); }}
+                            onClick={() => {
+                              setAddStrandInSubject(subject.id);
+                            }}
                             className="flex items-center gap-2 text-xs text-blue-500 hover:text-blue-700 font-medium transition"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -503,22 +623,29 @@ export default function AdminSubjects() {
                         </div>
                       ) : (
                         <ul>
-                          {subjectStrands.map(strand => {
-                            const strandSubStrands = subStrands.filter(ss => ss.strand_id === strand.id);
+                          {subjectStrands.map((strand) => {
+                            const strandSubStrands = subStrands.filter(
+                              (ss) => ss.strand_id === strand.id
+                            );
                             const isStrandOpen = openStrands.has(strand.id);
                             const isStrandEditing = editingStrand === strand.id;
 
                             return (
-                              <li key={strand.id} className="border-t border-slate-100 first:border-0">
+                              <li
+                                key={strand.id}
+                                className="border-t border-slate-100 first:border-0"
+                              >
                                 {/* ── Strand row ── */}
                                 <div className="group flex items-center gap-2 pl-10 pr-4 py-3 hover:bg-white transition">
                                   <button
                                     onClick={() => toggleStrand(strand.id)}
                                     className="text-slate-300 hover:text-slate-500 transition shrink-0"
                                   >
-                                    {isStrandOpen
-                                      ? <ChevronDown className="w-3.5 h-3.5" />
-                                      : <ChevronRight className="w-3.5 h-3.5" />}
+                                    {isStrandOpen ? (
+                                      <ChevronDown className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <ChevronRight className="w-3.5 h-3.5" />
+                                    )}
                                   </button>
 
                                   <div className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
@@ -528,7 +655,7 @@ export default function AdminSubjects() {
                                   {isStrandEditing ? (
                                     <InlineEdit
                                       value={strand.name}
-                                      onCommit={name => renameStrand(strand.id, name)}
+                                      onCommit={(name) => renameStrand(strand.id, name)}
                                       onCancel={() => setEditingStrand(null)}
                                       size="sm"
                                     />
@@ -551,12 +678,31 @@ export default function AdminSubjects() {
                                         label="Add sub-strand"
                                         size="sm"
                                         onClick={() => {
-                                          setAddSubStrandInStrand(s => s === strand.id ? null : strand.id);
+                                          setAddSubStrandInStrand((s) =>
+                                            s === strand.id ? null : strand.id
+                                          );
                                           if (!openStrands.has(strand.id)) toggleStrand(strand.id);
                                         }}
                                       />
-                                      <ActionButton icon={Pencil} label="Rename" size="sm" onClick={() => setEditingStrand(strand.id)} />
-                                      <ActionButton icon={Trash2} label="Delete" size="sm" danger onClick={() => setDeleteTarget({ id: strand.id, name: strand.name, type: 'strand' })} />
+                                      <ActionButton
+                                        icon={Pencil}
+                                        label="Rename"
+                                        size="sm"
+                                        onClick={() => setEditingStrand(strand.id)}
+                                      />
+                                      <ActionButton
+                                        icon={Trash2}
+                                        label="Delete"
+                                        size="sm"
+                                        danger
+                                        onClick={() =>
+                                          setDeleteTarget({
+                                            id: strand.id,
+                                            name: strand.name,
+                                            type: 'strand',
+                                          })
+                                        }
+                                      />
                                     </div>
                                   )}
                                 </div>
@@ -570,16 +716,22 @@ export default function AdminSubjects() {
                                         <Atom className="w-3 h-3 text-blue-400 shrink-0" />
                                         <QuickAdd
                                           placeholder="New sub-strand… (e.g. Fractions, Decimals)"
-                                          onAdd={async name => { await addSubStrand(strand.id, name); }}
+                                          onAdd={async (name) => {
+                                            await addSubStrand(strand.id, name);
+                                          }}
                                           autoFocus
                                         />
-                                        <button onClick={() => setAddSubStrandInStrand(null)} className="text-slate-400 hover:text-slate-600">
+                                        <button
+                                          onClick={() => setAddSubStrandInStrand(null)}
+                                          className="text-slate-400 hover:text-slate-600"
+                                        >
                                           <X className="w-3 h-3" />
                                         </button>
                                       </div>
                                     )}
 
-                                    {strandSubStrands.length === 0 && addSubStrandInStrand !== strand.id ? (
+                                    {strandSubStrands.length === 0 &&
+                                    addSubStrandInStrand !== strand.id ? (
                                       <div className="pl-20 pr-4 py-3">
                                         <button
                                           onClick={() => setAddSubStrandInStrand(strand.id)}
@@ -591,7 +743,7 @@ export default function AdminSubjects() {
                                       </div>
                                     ) : (
                                       <ul>
-                                        {strandSubStrands.map(ss => (
+                                        {strandSubStrands.map((ss) => (
                                           <li
                                             key={ss.id}
                                             className="group flex items-center gap-2 pl-20 pr-4 py-2.5 border-t border-slate-50 hover:bg-slate-50 transition"
@@ -600,12 +752,11 @@ export default function AdminSubjects() {
                                             <div className="w-5 h-5 rounded-md bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0">
                                               <Atom className="w-2.5 h-2.5 text-slate-400" />
                                             </div>
-                                            
 
                                             {editingSubStrand === ss.id ? (
                                               <InlineEdit
                                                 value={ss.name}
-                                                onCommit={name => renameSubStrand(ss.id, name)}
+                                                onCommit={(name) => renameSubStrand(ss.id, name)}
                                                 onCancel={() => setEditingSubStrand(null)}
                                                 size="sm"
                                               />
@@ -617,8 +768,25 @@ export default function AdminSubjects() {
 
                                             {editingSubStrand !== ss.id && (
                                               <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0">
-                                                <ActionButton icon={Pencil} label="Rename" size="xs" onClick={() => setEditingSubStrand(ss.id)} />
-                                                <ActionButton icon={Trash2} label="Delete" size="xs" danger onClick={() => setDeleteTarget({ id: ss.id, name: ss.name, type: 'substrand' })} />
+                                                <ActionButton
+                                                  icon={Pencil}
+                                                  label="Rename"
+                                                  size="xs"
+                                                  onClick={() => setEditingSubStrand(ss.id)}
+                                                />
+                                                <ActionButton
+                                                  icon={Trash2}
+                                                  label="Delete"
+                                                  size="xs"
+                                                  danger
+                                                  onClick={() =>
+                                                    setDeleteTarget({
+                                                      id: ss.id,
+                                                      name: ss.name,
+                                                      type: 'substrand',
+                                                    })
+                                                  }
+                                                />
                                               </div>
                                             )}
                                           </li>
@@ -657,65 +825,67 @@ export default function AdminSubjects() {
       <div className="mt-5 bg-blue-50 border border-blue-100 rounded-2xl px-5 py-4">
         <p className="text-xs font-semibold text-blue-700 mb-1">How this works</p>
         <p className="text-xs text-blue-600 leading-relaxed">
-          Structure your curriculum here first. Once you add strands and sub-strands to a learning area,
-          class teachers can open <strong>Tracking Progress</strong> to select a student, pick the sub-strand,
-          enter a competency score, and get an AI-generated CBC comment — ready to share with parents.
+          Structure your curriculum here first. Once you add strands and sub-strands to a learning
+          area, class teachers can open <strong>Tracking Progress</strong> to select a student, pick
+          the sub-strand, enter a competency score, and get an AI-generated CBC comment — ready to
+          share with parents.
         </p>
       </div>
       {deleteTarget && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-    <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
+            <h3 className="text-lg font-bold text-slate-900 mb-2">
+              {deleteTarget.type === 'subject' && 'Delete Learning Area'}
+              {deleteTarget.type === 'strand' && 'Delete Strand'}
+              {deleteTarget.type === 'substrand' && 'Delete Sub-strand'}
+            </h3>
 
-      <h3 className="text-lg font-bold text-slate-900 mb-2">
-        {deleteTarget.type === 'subject' && 'Delete Learning Area'}
-        {deleteTarget.type === 'strand' && 'Delete Strand'}
-        {deleteTarget.type === 'substrand' && 'Delete Sub-strand'}
-      </h3>
+            <p className="text-sm text-slate-600 mb-4">
+              Are you sure you want to delete
+              <br />
+              <span className="font-semibold">"{deleteTarget.name}"</span>?
+              <br />
+              {deleteTarget.type === 'subject' && (
+                <span className="text-xs text-red-500">
+                  All strands and sub-strands will also be removed.
+                </span>
+              )}
+              {deleteTarget.type === 'strand' && (
+                <span className="text-xs text-red-500">
+                  All sub-strands under this strand will be removed.
+                </span>
+              )}
+            </p>
 
-      <p className="text-sm text-slate-600 mb-4">
-        Are you sure you want to delete
-        <br />
-        <span className="font-semibold">"{deleteTarget.name}"</span>?
-        <br />
-        {deleteTarget.type === 'subject' && (
-        <span className="text-xs text-red-500">All strands and sub-strands will also be removed.</span>
-       )}
-       {deleteTarget.type === 'strand' && (
-       <span className="text-xs text-red-500">All sub-strands under this strand will be removed.</span>
-       )}
-     </p>
+            <div className="flex gap-2 justify-center">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-sm"
+              >
+                Cancel
+              </button>
 
-      <div className="flex gap-2 justify-center">
+              <button
+                onClick={async () => {
+                  const { id, name, type } = deleteTarget;
+                  setDeleteTarget(null);
 
-        <button
-          onClick={() => setDeleteTarget(null)}
-          className="px-4 py-2 rounded-lg border border-slate-200 text-sm"
-        >
-          Cancel
-        </button>
-
-        <button
-          onClick={async () => {
-            const { id, name, type } = deleteTarget;
-            setDeleteTarget(null);
-          
-            if (type === 'substrand') {
-              await deleteSubStrand(id, name);
-            } else if (type === 'strand') {
-              await deleteStrand(id, name);
-            } else if (type === 'subject') {
-              await deleteSubject(id, name);
-            }
-          }}
-          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
-        >
-          Delete
-        </button>
-
-      </div>
-    </div>
-  </div>
-)}
+                  if (type === 'substrand') {
+                    await deleteSubStrand(id, name);
+                  } else if (type === 'strand') {
+                    await deleteStrand(id, name);
+                  } else if (type === 'subject') {
+                    await deleteSubject(id, name);
+                  }
+                }}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -723,7 +893,11 @@ export default function AdminSubjects() {
 // ── Tiny action button ────────────────────────────────────────────────────────
 
 function ActionButton({
-  icon: Icon, label, onClick, danger = false, size = 'md',
+  icon: Icon,
+  label,
+  onClick,
+  danger = false,
+  size = 'md',
 }: {
   icon: React.ElementType;
   label: string;

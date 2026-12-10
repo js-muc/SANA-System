@@ -10,19 +10,32 @@
 //   7. Saves to DB — retrievable at any time
 //   8. "Notify Parent" button scaffold (ready for future email integration)
 
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
-  useEffect, useState, useCallback, useMemo, useRef,
-} from 'react';
-import {
-  Brain, Search, Sparkles, Save, TrendingUp, TrendingDown,
-  Minus, AlertTriangle, CheckCircle2, BookOpen, Layers, Atom,
-  User, RotateCcw, ChevronRight, Mail, Info,
-  History, FileText, BadgeCheck, ArrowRight,
+  Brain,
+  Search,
+  Sparkles,
+  Save,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  AlertTriangle,
+  CheckCircle2,
+  BookOpen,
+  Layers,
+  Atom,
+  User,
+  RotateCcw,
+  ChevronRight,
+  Mail,
+  Info,
+  History,
+  FileText,
+  BadgeCheck,
+  ArrowRight,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import type {
-  Student, Subject, Strand, SubStrand, CompetencyAssessment,
-} from '../lib/supabase';
+import type { Student, Subject, Strand, SubStrand, CompetencyAssessment } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { getCBCLevel } from '../lib/riskEngine';
 import { generateComment, generateTrendInsight } from '../lib/aiClient';
@@ -30,13 +43,29 @@ import { generateComment, generateTrendInsight } from '../lib/aiClient';
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'] as const;
-type Term = typeof TERMS[number];
+type Term = (typeof TERMS)[number];
 
 const CBC_META = {
-  EE: { label: 'Exceeding Expectations', short: 'Exceeding', color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-  ME: { label: 'Meeting Expectations', short: 'Meeting', color: 'bg-blue-100 text-blue-800 border-blue-200' },
-  AE: { label: 'Approaching Expectations', short: 'Approaching', color: 'bg-amber-100 text-amber-800 border-amber-200' },
-  BE: { label: 'Below Expectations', short: 'Below', color: 'bg-red-100 text-red-800 border-red-200' },
+  EE: {
+    label: 'Exceeding Expectations',
+    short: 'Exceeding',
+    color: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  },
+  ME: {
+    label: 'Meeting Expectations',
+    short: 'Meeting',
+    color: 'bg-blue-100 text-blue-800 border-blue-200',
+  },
+  AE: {
+    label: 'Approaching Expectations',
+    short: 'Approaching',
+    color: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  BE: {
+    label: 'Below Expectations',
+    short: 'Below',
+    color: 'bg-red-100 text-red-800 border-red-200',
+  },
 } as const;
 
 type CBCLevel = 'EE' | 'ME' | 'AE' | 'BE';
@@ -54,15 +83,32 @@ function computeTrend(scores: number[]): 'improving' | 'stable' | 'declining' {
 
 function TrendBadge({ trend }: { trend: 'improving' | 'stable' | 'declining' }) {
   if (trend === 'improving')
-    return <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"><TrendingUp className="w-3 h-3" />Improving</span>;
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+        <TrendingUp className="w-3 h-3" />
+        Improving
+      </span>
+    );
   if (trend === 'declining')
-    return <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-700"><TrendingDown className="w-3 h-3" />Declining</span>;
-  return <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600"><Minus className="w-3 h-3" />Stable</span>;
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-700">
+        <TrendingDown className="w-3 h-3" />
+        Declining
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+      <Minus className="w-3 h-3" />
+      Stable
+    </span>
+  );
 }
 
 function CBCBadge({ level }: { level: CBCLevel }) {
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border ${CBC_META[level].color}`}>
+    <span
+      className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border ${CBC_META[level].color}`}
+    >
       <BadgeCheck className="w-3 h-3" />
       {level} — {CBC_META[level].short}
     </span>
@@ -72,7 +118,13 @@ function CBCBadge({ level }: { level: CBCLevel }) {
 // ── Panel wrapper ─────────────────────────────────────────────────────────────
 
 function Panel({
-  step, label, icon: Icon, selected, onReset, locked, children,
+  step,
+  label,
+  icon: Icon,
+  selected,
+  onReset,
+  locked,
+  children,
 }: {
   step: number;
   totalSteps: number;
@@ -87,27 +139,45 @@ function Panel({
   const isActive = !locked && !isDone;
 
   return (
-    <div className={`rounded-2xl border transition-all ${isDone ? 'bg-white border-blue-100' :
-        isActive ? 'bg-white border-blue-200 shadow-sm' :
-          'bg-slate-50 border-slate-100 opacity-60 pointer-events-none'
-      }`}>
+    <div
+      className={`rounded-2xl border transition-all ${
+        isDone
+          ? 'bg-white border-blue-100'
+          : isActive
+            ? 'bg-white border-blue-200 shadow-sm'
+            : 'bg-slate-50 border-slate-100 opacity-60 pointer-events-none'
+      }`}
+    >
       <div className="flex items-center gap-3 px-4 py-3.5">
         {/* Step indicator */}
-        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${isDone ? 'bg-blue-600 text-white' : isActive ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-400'
-          }`}>
+        <div
+          className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
+            isDone
+              ? 'bg-blue-600 text-white'
+              : isActive
+                ? 'bg-blue-100 text-blue-600'
+                : 'bg-slate-100 text-slate-400'
+          }`}
+        >
           {isDone ? <CheckCircle2 className="w-4 h-4" /> : step}
         </div>
 
-        <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${isDone ? 'bg-blue-50' : 'bg-slate-100'}`}>
+        <div
+          className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${isDone ? 'bg-blue-50' : 'bg-slate-100'}`}
+        >
           <Icon className={`w-3.5 h-3.5 ${isDone ? 'text-blue-600' : 'text-slate-400'}`} />
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">{label}</p>
+          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+            {label}
+          </p>
           {isDone ? (
             <p className="text-sm font-semibold text-blue-700 truncate">{selected}</p>
           ) : (
-            <p className="text-xs text-slate-400">{locked ? 'Complete previous step' : 'Select below…'}</p>
+            <p className="text-xs text-slate-400">
+              {locked ? 'Complete previous step' : 'Select below…'}
+            </p>
           )}
         </div>
 
@@ -132,8 +202,12 @@ function Panel({
 // ── Selectable list item ──────────────────────────────────────────────────────
 
 function PickItem({
-  icon: Icon, iconColor = 'bg-slate-100', iconText = 'text-slate-500',
-  label, sublabel, onClick,
+  icon: Icon,
+  iconColor = 'bg-slate-100',
+  iconText = 'text-slate-500',
+  label,
+  sublabel,
+  onClick,
 }: {
   icon: React.ElementType;
   iconColor?: string;
@@ -215,54 +289,80 @@ export default function StudentProgress() {
       .select('*, class:classes(name, level:levels(name))')
       .eq('teacher_id', user.id)
       .order('name')
-      .then(({ data }) => { setStudents(data ?? []); setLoadingStudents(false); });
+      .then(({ data }) => {
+        setStudents(data ?? []);
+        setLoadingStudents(false);
+      });
   }, [user]);
 
   useEffect(() => {
     supabase
-      .from('subjects').select('*').eq('school_id', schoolId).order('name')
+      .from('subjects')
+      .select('*')
+      .eq('school_id', schoolId)
+      .order('name')
       .then(({ data }) => setSubjects(data ?? []));
   }, [schoolId]);
 
   useEffect(() => {
-    if (!subject) { setStrands([]); return; }
+    if (!subject) {
+      setStrands([]);
+      return;
+    }
     setLoadingStrands(true);
     supabase
-      .from('strands').select('*').eq('subject_id', subject.id).eq('school_id', schoolId).order('sort_order')
-      .then(({ data }) => { setStrands(data ?? []); setLoadingStrands(false); });
+      .from('strands')
+      .select('*')
+      .eq('subject_id', subject.id)
+      .eq('school_id', schoolId)
+      .order('sort_order')
+      .then(({ data }) => {
+        setStrands(data ?? []);
+        setLoadingStrands(false);
+      });
   }, [subject, schoolId]);
 
   useEffect(() => {
-    if (!strand) { setSubStrands([]); return; }
+    if (!strand) {
+      setSubStrands([]);
+      return;
+    }
     supabase
-      .from('sub_strands').select('*').eq('strand_id', strand.id).eq('school_id', schoolId).order('sort_order')
+      .from('sub_strands')
+      .select('*')
+      .eq('strand_id', strand.id)
+      .eq('school_id', schoolId)
+      .order('sort_order')
       .then(({ data }) => setSubStrands(data ?? []));
   }, [strand, schoolId]);
 
   // ── Load/retrieve prior assessments ──────────────────────────────────────
 
-  const loadAssessments = useCallback(async (studentId: string, subStrandId: string) => {
-    const { data } = await supabase
-      .from('competency_assessments')
-      .select('*')
-      .eq('student_id', studentId)
-      .eq('sub_strand_id', subStrandId)
-      .order('term');
-    const all = data ?? [];
-    setPriorAssessments(all);
-    const existing = all.find(a => a.term === term);
-    if (existing) {
-      setExistingId(existing.id);
-      setScoreInput(String(existing.score));
-      setCbcLevel(existing.cbc_level);
-      setAiComment(existing.ai_comment ?? '');
-      setAiCommentForParent(existing.ai_comment_for_parent ?? '');
-      setTeacherNote(existing.teacher_note ?? '');
-      setParentNotified(existing.parent_notification_sent ?? false);
-    } else {
-      resetForm();
-    }
-  }, [term]);
+  const loadAssessments = useCallback(
+    async (studentId: string, subStrandId: string) => {
+      const { data } = await supabase
+        .from('competency_assessments')
+        .select('*')
+        .eq('student_id', studentId)
+        .eq('sub_strand_id', subStrandId)
+        .order('term');
+      const all = data ?? [];
+      setPriorAssessments(all);
+      const existing = all.find((a) => a.term === term);
+      if (existing) {
+        setExistingId(existing.id);
+        setScoreInput(String(existing.score));
+        setCbcLevel(existing.cbc_level);
+        setAiComment(existing.ai_comment ?? '');
+        setAiCommentForParent(existing.ai_comment_for_parent ?? '');
+        setTeacherNote(existing.teacher_note ?? '');
+        setParentNotified(existing.parent_notification_sent ?? false);
+      } else {
+        resetForm();
+      }
+    },
+    [term]
+  );
 
   useEffect(() => {
     if (student && subStrand) loadAssessments(student.id, subStrand.id);
@@ -279,27 +379,40 @@ export default function StudentProgress() {
 
   function pickStudent(s: Student) {
     setStudent(s);
-    setSubject(null); setStrand(null); setSubStrand(null);
-    resetForm(); setTrendInsight('');
+    setSubject(null);
+    setStrand(null);
+    setSubStrand(null);
+    resetForm();
+    setTrendInsight('');
   }
   function pickSubject(s: Subject) {
-    setSubject(s); setStrand(null); setSubStrand(null);
-    resetForm(); setTrendInsight('');
+    setSubject(s);
+    setStrand(null);
+    setSubStrand(null);
+    resetForm();
+    setTrendInsight('');
   }
   function pickStrand(s: Strand) {
-    setStrand(s); setSubStrand(null);
-    resetForm(); setTrendInsight('');
+    setStrand(s);
+    setSubStrand(null);
+    resetForm();
+    setTrendInsight('');
   }
   function pickSubStrand(ss: SubStrand) {
     setSubStrand(ss);
-    resetForm(); setTrendInsight('');
+    resetForm();
+    setTrendInsight('');
   }
 
   function resetForm() {
-    setScoreInput(''); setCbcLevel('ME');
-    setAiComment(''); setAiCommentForParent('');
-    setTeacherNote(''); setExistingId(null);
-    setError(''); setPriorAssessments([]);
+    setScoreInput('');
+    setCbcLevel('ME');
+    setAiComment('');
+    setAiCommentForParent('');
+    setTeacherNote('');
+    setExistingId(null);
+    setError('');
+    setPriorAssessments([]);
     setParentNotified(false);
   }
 
@@ -308,13 +421,16 @@ export default function StudentProgress() {
   async function handleGenerateComment() {
     if (!student || !subject || !strand || !subStrand) return;
     const score = parseFloat(scoreInput);
-    if (isNaN(score)) { setError('Enter a score first.'); return; }
+    if (isNaN(score)) {
+      setError('Enter a score first.');
+      return;
+    }
     setError('');
     setGeneratingComment(true);
     try {
       const prior = priorAssessments
-        .filter(a => a.term !== term)
-        .map(a => ({ term: a.term, score: a.score, cbcLevel: a.cbc_level }));
+        .filter((a) => a.term !== term)
+        .map((a) => ({ term: a.term, score: a.score, cbcLevel: a.cbc_level }));
       const result = await generateComment({
         studentName: student.name,
         subjectName: subject.name,
@@ -349,7 +465,8 @@ export default function StudentProgress() {
 
   async function handleGenerateTrend() {
     if (!student || !subject || !subStrand || priorAssessments.length === 0) {
-      setError('No prior assessments to analyse.'); return;
+      setError('No prior assessments to analyse.');
+      return;
     }
     setError('');
     setGeneratingTrend(true);
@@ -358,7 +475,11 @@ export default function StudentProgress() {
         studentName: student.name,
         subjectName: subject.name,
         subStrandName: subStrand.name,
-        assessments: priorAssessments.map(a => ({ term: a.term, score: a.score, cbcLevel: a.cbc_level })),
+        assessments: priorAssessments.map((a) => ({
+          term: a.term,
+          score: a.score,
+          cbcLevel: a.cbc_level,
+        })),
       });
       setTrendInsight(insight);
     } catch (e: any) {
@@ -426,17 +547,19 @@ export default function StudentProgress() {
       .update({ parent_notification_sent: true, parent_notified_at: new Date().toISOString() })
       .eq('id', existingId);
     setParentNotified(true);
-    alert(`Parent notification marked as sent.\n\n(Email sending will be enabled in the next release.)`);
+    alert(
+      `Parent notification marked as sent.\n\n(Email sending will be enabled in the next release.)`
+    );
   }
 
   // ── Derived ───────────────────────────────────────────────────────────────
 
   const filteredStudents = useMemo(
-    () => students.filter(s => s.name.toLowerCase().includes(studentSearch.toLowerCase())),
-    [students, studentSearch],
+    () => students.filter((s) => s.name.toLowerCase().includes(studentSearch.toLowerCase())),
+    [students, studentSearch]
   );
 
-  const priorScores = priorAssessments.map(a => a.score);
+  const priorScores = priorAssessments.map((a) => a.score);
   const trend = computeTrend(priorScores);
   const isReadyToAssess = !!(student && subject && strand && subStrand);
   const step = !student ? 1 : !subject ? 2 : !strand ? 3 : !subStrand ? 4 : 5;
@@ -454,7 +577,8 @@ export default function StudentProgress() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Tracking Progress</h1>
             <p className="text-sm text-slate-500">
-              Record learner competency by strand — get an AI CBC comment and store it for future reference.
+              Record learner competency by strand — get an AI CBC comment and store it for future
+              reference.
             </p>
           </div>
         </div>
@@ -462,11 +586,12 @@ export default function StudentProgress() {
         {/* History toggle */}
         {isReadyToAssess && priorAssessments.length > 0 && (
           <button
-            onClick={() => setShowHistory(h => !h)}
-            className={`flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl border transition ${showHistory
+            onClick={() => setShowHistory((h) => !h)}
+            className={`flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl border transition ${
+              showHistory
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
-              }`}
+            }`}
           >
             <History className="w-4 h-4" />
             View History ({priorAssessments.length})
@@ -475,33 +600,44 @@ export default function StudentProgress() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-
         {/* ── Left: selection wizard ─────────────────────────────────────── */}
         <div className="xl:col-span-4 space-y-2.5">
-
           {/* Step 1: Student */}
-          <Panel step={1} totalSteps={4} label="Learner" icon={User}
-            selected={student?.name} onReset={() => { setStudent(null); setSubject(null); setStrand(null); setSubStrand(null); resetForm(); }}
+          <Panel
+            step={1}
+            totalSteps={4}
+            label="Learner"
+            icon={User}
+            selected={student?.name}
+            onReset={() => {
+              setStudent(null);
+              setSubject(null);
+              setStrand(null);
+              setSubStrand(null);
+              resetForm();
+            }}
           >
             <div className="pt-3 space-y-2">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                 <input
                   value={studentSearch}
-                  onChange={e => setStudentSearch(e.target.value)}
+                  onChange={(e) => setStudentSearch(e.target.value)}
                   placeholder="Search learner…"
                   className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
                 />
               </div>
               {loadingStudents ? (
-                <div className="flex justify-center py-5"><div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>
+                <div className="flex justify-center py-5">
+                  <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                </div>
               ) : filteredStudents.length === 0 ? (
                 <p className="text-center text-xs text-slate-400 py-4">
                   {students.length === 0 ? 'Add learners via Enter Scores first.' : 'No match.'}
                 </p>
               ) : (
                 <div className="space-y-0.5 max-h-52 overflow-y-auto">
-                  {filteredStudents.map(s => (
+                  {filteredStudents.map((s) => (
                     <PickItem
                       key={s.id}
                       icon={User}
@@ -518,42 +654,69 @@ export default function StudentProgress() {
           </Panel>
 
           {/* Step 2: Learning Area */}
-          <Panel step={2} totalSteps={4} label="Learning Area" icon={BookOpen}
-            selected={subject?.name} onReset={() => { setSubject(null); setStrand(null); setSubStrand(null); resetForm(); }}
+          <Panel
+            step={2}
+            totalSteps={4}
+            label="Learning Area"
+            icon={BookOpen}
+            selected={subject?.name}
+            onReset={() => {
+              setSubject(null);
+              setStrand(null);
+              setSubStrand(null);
+              resetForm();
+            }}
             locked={!student}
           >
             <div className="pt-3 space-y-0.5 max-h-52 overflow-y-auto">
               {subjects.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-3">No learning areas configured by admin.</p>
-              ) : subjects.map(s => (
-                <PickItem
-                  key={s.id}
-                  icon={BookOpen}
-                  iconColor="bg-blue-50"
-                  iconText="text-blue-500"
-                  label={s.name}
-                  onClick={() => pickSubject(s)}
-                />
-              ))}
+                <p className="text-xs text-slate-400 text-center py-3">
+                  No learning areas configured by admin.
+                </p>
+              ) : (
+                subjects.map((s) => (
+                  <PickItem
+                    key={s.id}
+                    icon={BookOpen}
+                    iconColor="bg-blue-50"
+                    iconText="text-blue-500"
+                    label={s.name}
+                    onClick={() => pickSubject(s)}
+                  />
+                ))
+              )}
             </div>
           </Panel>
 
           {/* Step 3: Strand */}
-          <Panel step={3} totalSteps={4} label="Strand" icon={Layers}
-            selected={strand?.name} onReset={() => { setStrand(null); setSubStrand(null); resetForm(); }}
+          <Panel
+            step={3}
+            totalSteps={4}
+            label="Strand"
+            icon={Layers}
+            selected={strand?.name}
+            onReset={() => {
+              setStrand(null);
+              setSubStrand(null);
+              resetForm();
+            }}
             locked={!subject}
           >
             <div className="pt-3">
               {loadingStrands ? (
-                <div className="flex justify-center py-4"><div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>
+                <div className="flex justify-center py-4">
+                  <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                </div>
               ) : strands.length === 0 ? (
                 <div className="text-center py-3">
                   <p className="text-xs text-slate-400">No strands for {subject?.name}.</p>
-                  <p className="text-xs text-slate-400 mt-1">Ask your admin to add strands in Curriculum Setup.</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Ask your admin to add strands in Curriculum Setup.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-0.5 max-h-48 overflow-y-auto">
-                  {strands.map(s => (
+                  {strands.map((s) => (
                     <PickItem
                       key={s.id}
                       icon={Layers}
@@ -569,8 +732,16 @@ export default function StudentProgress() {
           </Panel>
 
           {/* Step 4: Sub-strand */}
-          <Panel step={4} totalSteps={4} label="Sub-strand" icon={Atom}
-            selected={subStrand?.name} onReset={() => { setSubStrand(null); resetForm(); }}
+          <Panel
+            step={4}
+            totalSteps={4}
+            label="Sub-strand"
+            icon={Atom}
+            selected={subStrand?.name}
+            onReset={() => {
+              setSubStrand(null);
+              resetForm();
+            }}
             locked={!strand}
           >
             <div className="pt-3">
@@ -581,7 +752,7 @@ export default function StudentProgress() {
                 </div>
               ) : (
                 <div className="space-y-0.5 max-h-48 overflow-y-auto">
-                  {subStrands.map(ss => (
+                  {subStrands.map((ss) => (
                     <PickItem
                       key={ss.id}
                       icon={Atom}
@@ -599,7 +770,6 @@ export default function StudentProgress() {
 
         {/* ── Right: assessment panel ────────────────────────────────────── */}
         <div className="xl:col-span-8 space-y-4">
-
           {!isReadyToAssess ? (
             /* Empty state */
             <div className="bg-white rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center text-center p-16 min-h-80">
@@ -608,13 +778,27 @@ export default function StudentProgress() {
               </div>
               <h3 className="font-semibold text-slate-600 mb-1.5">Start by selecting a learner</h3>
               <p className="text-sm text-slate-400 max-w-sm">
-                Choose learner → learning area → strand → sub-strand on the left. The assessment form will appear here.
+                Choose learner → learning area → strand → sub-strand on the left. The assessment
+                form will appear here.
               </p>
               {/* Breadcrumb hint */}
               <div className="flex items-center gap-1.5 mt-5 text-xs text-slate-400 flex-wrap justify-center">
-                {[student?.name ?? 'Learner', subject?.name ?? 'Learning Area', strand?.name ?? 'Strand', subStrand?.name ?? 'Sub-strand'].map((label, i, arr) => (
+                {[
+                  student?.name ?? 'Learner',
+                  subject?.name ?? 'Learning Area',
+                  strand?.name ?? 'Strand',
+                  subStrand?.name ?? 'Sub-strand',
+                ].map((label, i, arr) => (
                   <span key={i} className="flex items-center gap-1.5">
-                    <span className={label && !label.includes(' ') && i <= step - 2 ? 'text-blue-500 font-semibold' : ''}>{label}</span>
+                    <span
+                      className={
+                        label && !label.includes(' ') && i <= step - 2
+                          ? 'text-blue-500 font-semibold'
+                          : ''
+                      }
+                    >
+                      {label}
+                    </span>
                     {i < arr.length - 1 && <ChevronRight className="w-3 h-3" />}
                   </span>
                 ))}
@@ -646,7 +830,9 @@ export default function StudentProgress() {
                   <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
                     <div className="flex items-center gap-2">
                       <TrendingUp className="w-4 h-4 text-slate-400" />
-                      <span className="text-sm font-semibold text-slate-900">Performance History</span>
+                      <span className="text-sm font-semibold text-slate-900">
+                        Performance History
+                      </span>
                       <TrendBadge trend={trend} />
                     </div>
                     <button
@@ -654,22 +840,29 @@ export default function StudentProgress() {
                       disabled={generatingTrend}
                       className="flex items-center gap-1.5 text-xs font-semibold border border-blue-200 text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-xl transition disabled:opacity-50"
                     >
-                      {generatingTrend
-                        ? <div className="w-3 h-3 border border-blue-500 border-t-transparent rounded-full animate-spin" />
-                        : <Sparkles className="w-3 h-3" />}
+                      {generatingTrend ? (
+                        <div className="w-3 h-3 border border-blue-500 border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
                       AI Trend Analysis
                     </button>
                   </div>
 
                   {/* Term score cards */}
                   <div className="flex gap-3 flex-wrap">
-                    {priorAssessments.map(a => (
+                    {priorAssessments.map((a) => (
                       <div
                         key={a.id}
-                        className={`flex flex-col items-center px-5 py-3 rounded-xl border text-center min-w-[80px] transition ${a.term === term ? 'border-blue-300 bg-blue-50 shadow-sm' : 'border-slate-100 bg-slate-50'
-                          }`}
+                        className={`flex flex-col items-center px-5 py-3 rounded-xl border text-center min-w-[80px] transition ${
+                          a.term === term
+                            ? 'border-blue-300 bg-blue-50 shadow-sm'
+                            : 'border-slate-100 bg-slate-50'
+                        }`}
                       >
-                        <span className="text-[10px] font-semibold text-slate-500 uppercase">{a.term}</span>
+                        <span className="text-[10px] font-semibold text-slate-500 uppercase">
+                          {a.term}
+                        </span>
                         <span className="text-2xl font-bold text-slate-900 mt-1">{a.score}%</span>
                         <CBCBadge level={a.cbc_level} />
                       </div>
@@ -689,29 +882,43 @@ export default function StudentProgress() {
                   {/* History detail */}
                   {showHistory && (
                     <div className="mt-4 border-t border-slate-100 pt-4 space-y-3">
-                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">All Saved Records</p>
-                      {priorAssessments.map(a => (
-                        <div key={a.id} className="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                        All Saved Records
+                      </p>
+                      {priorAssessments.map((a) => (
+                        <div
+                          key={a.id}
+                          className="bg-slate-50 rounded-xl p-4 border border-slate-100"
+                        >
                           <div className="flex items-center justify-between mb-2">
                             <span className="text-sm font-semibold text-slate-700">{a.term}</span>
                             <CBCBadge level={a.cbc_level} />
                           </div>
                           {a.ai_comment && (
                             <div className="mb-2">
-                              <p className="text-[10px] font-semibold text-slate-400 uppercase mb-1">AI Comment</p>
-                              <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{a.ai_comment}</p>
+                              <p className="text-[10px] font-semibold text-slate-400 uppercase mb-1">
+                                AI Comment
+                              </p>
+                              <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                                {a.ai_comment}
+                              </p>
                             </div>
                           )}
                           {a.teacher_note && (
                             <div>
-                              <p className="text-[10px] font-semibold text-slate-400 uppercase mb-1">Teacher Note</p>
+                              <p className="text-[10px] font-semibold text-slate-400 uppercase mb-1">
+                                Teacher Note
+                              </p>
                               <p className="text-xs text-slate-600">{a.teacher_note}</p>
                             </div>
                           )}
                           {a.parent_notification_sent && (
                             <div className="mt-2 flex items-center gap-1 text-[10px] font-medium text-emerald-600">
                               <Mail className="w-3 h-3" />
-                              Parent notified {a.parent_notified_at ? new Date(a.parent_notified_at).toLocaleDateString() : ''}
+                              Parent notified{' '}
+                              {a.parent_notified_at
+                                ? new Date(a.parent_notified_at).toLocaleDateString()
+                                : ''}
                             </div>
                           )}
                         </div>
@@ -733,13 +940,18 @@ export default function StudentProgress() {
                   </div>
                   {/* Term selector */}
                   <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1">
-                    {TERMS.map(t => (
+                    {TERMS.map((t) => (
                       <button
                         key={t}
                         onClick={() => setTerm(t)}
-                        className={`text-xs font-semibold px-3.5 py-1.5 rounded-lg transition ${term === t ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                          }`}
-                      >{t}</button>
+                        className={`text-xs font-semibold px-3.5 py-1.5 rounded-lg transition ${
+                          term === t
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {t}
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -755,13 +967,18 @@ export default function StudentProgress() {
                       <div className="relative">
                         <input
                           ref={scoreRef}
-                          type="number" min="0" max="100" step="1"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
                           value={scoreInput}
-                          onChange={e => setScoreInput(e.target.value)}
+                          onChange={(e) => setScoreInput(e.target.value)}
                           placeholder="0 – 100"
                           className="w-full border-2 border-slate-200 rounded-2xl px-4 py-4 text-3xl font-bold text-slate-900 text-center focus:outline-none focus:border-blue-500 bg-slate-50 transition"
                         />
-                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-300">%</span>
+                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-300">
+                          %
+                        </span>
                       </div>
                     </div>
 
@@ -771,17 +988,20 @@ export default function StudentProgress() {
                         CBC Competency Level
                       </label>
                       <div className="grid grid-cols-2 gap-2">
-                        {(Object.keys(CBC_META) as CBCLevel[]).map(level => (
+                        {(Object.keys(CBC_META) as CBCLevel[]).map((level) => (
                           <button
                             key={level}
                             onClick={() => setCbcLevel(level)}
-                            className={`text-xs font-bold py-3 px-2 rounded-xl border-2 transition text-center ${cbcLevel === level
+                            className={`text-xs font-bold py-3 px-2 rounded-xl border-2 transition text-center ${
+                              cbcLevel === level
                                 ? CBC_META[level].color
                                 : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300'
-                              }`}
+                            }`}
                           >
                             <span className="block text-sm font-black">{level}</span>
-                            <span className="block font-medium mt-0.5 text-[10px]">{CBC_META[level].short}</span>
+                            <span className="block font-medium mt-0.5 text-[10px]">
+                              {CBC_META[level].short}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -802,21 +1022,30 @@ export default function StudentProgress() {
                         disabled={generatingComment || !scoreInput}
                         className="flex items-center gap-1.5 text-xs font-semibold bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-4 py-2 rounded-xl transition shadow-sm disabled:opacity-40"
                       >
-                        {generatingComment
-                          ? <><div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />Generating…</>
-                          : <><Sparkles className="w-3 h-3" />Generate with AI</>}
+                        {generatingComment ? (
+                          <>
+                            <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
+                            Generating…
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3 h-3" />
+                            Generate with AI
+                          </>
+                        )}
                       </button>
                     </div>
                     <textarea
                       value={aiComment}
-                      onChange={e => setAiComment(e.target.value)}
+                      onChange={(e) => setAiComment(e.target.value)}
                       rows={5}
                       placeholder="Click 'Generate with AI' to auto-fill a CBC-aligned comment, or type manually…"
                       className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none transition leading-relaxed"
                     />
                     {aiComment && (
                       <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
-                        <Info className="w-3 h-3" />Review and edit before saving
+                        <Info className="w-3 h-3" />
+                        Review and edit before saving
                       </p>
                     )}
                   </div>
@@ -834,7 +1063,7 @@ export default function StudentProgress() {
                     </div>
                     <textarea
                       value={aiCommentForParent}
-                      onChange={e => setAiCommentForParent(e.target.value)}
+                      onChange={(e) => setAiCommentForParent(e.target.value)}
                       rows={3}
                       placeholder="A simplified, parent-friendly version of the comment will appear here after AI generation…"
                       className="w-full border border-amber-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none transition leading-relaxed"
@@ -860,7 +1089,7 @@ export default function StudentProgress() {
                     </label>
                     <textarea
                       value={teacherNote}
-                      onChange={e => setTeacherNote(e.target.value)}
+                      onChange={(e) => setTeacherNote(e.target.value)}
                       rows={2}
                       placeholder="Your own private observation about this learner…"
                       className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none transition"
@@ -877,7 +1106,9 @@ export default function StudentProgress() {
                   {saved && (
                     <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
                       <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                      <p className="text-sm font-semibold text-emerald-700">Assessment saved successfully!</p>
+                      <p className="text-sm font-semibold text-emerald-700">
+                        Assessment saved successfully!
+                      </p>
                     </div>
                   )}
 
@@ -888,7 +1119,8 @@ export default function StudentProgress() {
                         onClick={resetForm}
                         className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-600 transition"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />Reset form
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reset form
                       </button>
                     </div>
 
@@ -899,10 +1131,11 @@ export default function StudentProgress() {
                           onClick={handleNotifyParent}
                           disabled={parentNotified}
                           title={!student?.parent_email ? 'No parent email on file' : ''}
-                          className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl border transition ${parentNotified
+                          className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl border transition ${
+                            parentNotified
                               ? 'border-emerald-200 text-emerald-600 bg-emerald-50 cursor-default'
                               : 'border-amber-200 text-amber-700 hover:bg-amber-50'
-                            }`}
+                          }`}
                         >
                           <Mail className="w-4 h-4" />
                           {parentNotified ? 'Notified' : 'Notify Parent'}

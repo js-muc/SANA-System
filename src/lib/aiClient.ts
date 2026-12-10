@@ -30,7 +30,7 @@ export interface TrendPayload {
 
 async function callAI(
   type: 'comment' | 'trend',
-  payload: CommentPayload | TrendPayload,
+  payload: CommentPayload | TrendPayload
 ): Promise<string> {
   const res = await fetch(FUNCTION_URL, {
     method: 'POST',

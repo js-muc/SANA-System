@@ -10,15 +10,13 @@
 // All data is scoped to the logged-in teacher's school (RLS enforced at DB level).
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import {
-  Trophy, Printer, BookOpen, ChevronDown, Info, Download,
-} from 'lucide-react';
+import { Trophy, Printer, BookOpen, ChevronDown, Info, Download } from 'lucide-react';
 import React from 'react';
 import { supabase } from '../lib/supabase';
-import type { Class, Subject, Student, } from '../lib/supabase';
+import type { Class, Subject, Student } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
-import { getSubLevelInfo, getSubLevelColor, } from '../lib/riskEngine';
-import html2pdf from "html2pdf.js";
+import { getSubLevelInfo, getSubLevelColor } from '../lib/riskEngine';
+import html2pdf from 'html2pdf.js';
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 const CURRENT_YEAR = new Date().getFullYear().toString();
@@ -88,8 +86,8 @@ export default function MeritList() {
   }, [user, schoolId]);
 
   const selectedClass = useMemo(
-    () => classes.find(c => c.id === selectedClassId) ?? null,
-    [classes, selectedClassId],
+    () => classes.find((c) => c.id === selectedClassId) ?? null,
+    [classes, selectedClassId]
   );
 
   // ── Load merit list data ────────────────────────────────────────────────────
@@ -99,7 +97,7 @@ export default function MeritList() {
     setLoading(true);
     setRows([]);
 
-    const cls = classes.find(c => c.id === selectedClassId);
+    const cls = classes.find((c) => c.id === selectedClassId);
     const levelId = cls?.level_id ?? null;
 
     // Load subjects for this level
@@ -134,7 +132,10 @@ export default function MeritList() {
     const { data: scoresData } = await supabase
       .from('scores')
       .select('student_id, subject_id, score')
-      .in('student_id', studentList.map(s => s.id))
+      .in(
+        'student_id',
+        studentList.map((s) => s.id)
+      )
       .eq('term', selectedTerm);
 
     const scoreMap: Record<string, Record<string, number>> = {};
@@ -144,15 +145,16 @@ export default function MeritList() {
     }
 
     // Build rows with mean + sub-levels
-    const built: Omit<StudentRow, 'position'>[] = studentList.map(student => {
+    const built: Omit<StudentRow, 'position'>[] = studentList.map((student) => {
       const studentScores = scoreMap[student.id] ?? {};
       const scoreValues = subjectList
-        .map(sub => studentScores[sub.id])
-        .filter(v => v !== undefined) as number[];
+        .map((sub) => studentScores[sub.id])
+        .filter((v) => v !== undefined) as number[];
 
-      const mean = scoreValues.length > 0
-        ? Math.round((scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length) * 10) / 10
-        : 0;
+      const mean =
+        scoreValues.length > 0
+          ? Math.round((scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length) * 10) / 10
+          : 0;
 
       const totalPoints = subjectList.reduce((acc, sub) => {
         const score = studentScores[sub.id];
@@ -177,17 +179,18 @@ export default function MeritList() {
     setLoading(false);
   }, [selectedClassId, selectedTerm, classes, user, isAdmin]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // ── Subject averages (bottom row) ──────────────────────────────────────────
 
   const subjectAverages = useMemo(() => {
     const avgs: Record<string, number> = {};
     for (const sub of subjects) {
-      const vals = rows.map(r => r.scores[sub.id]).filter(v => v !== undefined) as number[];
-      avgs[sub.id] = vals.length > 0
-        ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10
-        : 0;
+      const vals = rows.map((r) => r.scores[sub.id]).filter((v) => v !== undefined) as number[];
+      avgs[sub.id] =
+        vals.length > 0 ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : 0;
     }
     return avgs;
   }, [rows, subjects]);
@@ -200,37 +203,46 @@ export default function MeritList() {
   // ── Print ──────────────────────────────────────────────────────────────────
 
   function buildMeritListHTML(): string {
-    const subjectHeaders = subjects.map(sub =>
-      `<th colspan="2" class="subject-header"><div class="subject-label">${sub.name}</div></th>`
-    ).join('');
+    const subjectHeaders = subjects
+      .map(
+        (sub) =>
+          `<th colspan="2" class="subject-header"><div class="subject-label">${sub.name}</div></th>`
+      )
+      .join('');
 
-    const subSubHeaders = subjects.map(() =>
-      `<th class="score-sub-header">Score</th><th class="score-sub-header">Sub</th>`
-    ).join('');
+    const subSubHeaders = subjects
+      .map(() => `<th class="score-sub-header">Score</th><th class="score-sub-header">Sub</th>`)
+      .join('');
 
-    const dataRows = rows.map(row => {
-      const subjectCells = subjects.map(sub => {
-        const score = row.scores[sub.id];
-        const sl = row.subLevels[sub.id] ?? '';
-        return score !== undefined
-          ? `<td class="score-cell">${score}</td><td class="sub-cell">${sl}</td>`
-          : `<td>—</td><td>—</td>`;
-      }).join('');
+    const dataRows = rows
+      .map((row) => {
+        const subjectCells = subjects
+          .map((sub) => {
+            const score = row.scores[sub.id];
+            const sl = row.subLevels[sub.id] ?? '';
+            return score !== undefined
+              ? `<td class="score-cell">${score}</td><td class="sub-cell">${sl}</td>`
+              : `<td>—</td><td>—</td>`;
+          })
+          .join('');
 
-      return `<tr>
+        return `<tr>
         <td style="text-align:center">${row.position}</td>
         <td class="name-col">${row.student.name}</td>
         ${subjectCells}
         <td style="font-weight:800">${row.mean}%</td>
         <td class="pos-cell">${row.position}</td>
       </tr>`;
-    }).join('');
+      })
+      .join('');
 
-    const avgCells = subjects.map(sub => {
-      const avg = subjectAverages[sub.id];
-      const sl = avg > 0 ? getSubLevelInfo(avg).subLevel : '—';
-      return `<td style="font-weight:800">${avg > 0 ? avg + '%' : '—'}</td><td>${sl}</td>`;
-    }).join('');
+    const avgCells = subjects
+      .map((sub) => {
+        const avg = subjectAverages[sub.id];
+        const sl = avg > 0 ? getSubLevelInfo(avg).subLevel : '—';
+        return `<td style="font-weight:800">${avg > 0 ? avg + '%' : '—'}</td><td>${sl}</td>`;
+      })
+      .join('');
 
     return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
@@ -274,16 +286,19 @@ export default function MeritList() {
 
     const html = buildMeritListHTML();
 
-    const element = document.createElement("div");
+    const element = document.createElement('div');
     element.innerHTML = html;
 
     const opt = {
       margin: [10, 10, 20, 10],
-      filename: `Merit-List_${selectedClass?.name ?? 'Class'}_${selectedTerm}_${selectedYear}.pdf`
-        .replace(/\s+/g, "-"),
-      image: { type: "jpeg", quality: 0.98 },
+      filename:
+        `Merit-List_${selectedClass?.name ?? 'Class'}_${selectedTerm}_${selectedYear}.pdf`.replace(
+          /\s+/g,
+          '-'
+        ),
+      image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2 },
-      jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
     };
 
     (html2pdf as any)().set(opt).from(element).save();
@@ -298,7 +313,6 @@ export default function MeritList() {
       setShowPrintTip(true); // first time → show modal
     }
   }
-
 
   function runActualPrint() {
     if (rows.length === 0) return;
@@ -337,24 +351,29 @@ export default function MeritList() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Class Merit List</h1>
-            <p className="text-sm text-slate-500">CBC class performance list — ranked by mean score · print-ready</p>
+            <p className="text-sm text-slate-500">
+              CBC class performance list — ranked by mean score · print-ready
+            </p>
           </div>
         </div>
 
         {/* Controls */}
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-48">
-            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5">Class</label>
+            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5">
+              Class
+            </label>
             <div className="relative">
               <select
                 value={selectedClassId}
-                onChange={e => setSelectedClassId(e.target.value)}
+                onChange={(e) => setSelectedClassId(e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none pr-8"
               >
                 <option value="">— Select class —</option>
-                {classes.map(c => (
+                {classes.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}{(c as any).level?.name ? ` (${(c as any).level.name})` : ''}
+                    {c.name}
+                    {(c as any).level?.name ? ` (${(c as any).level.name})` : ''}
                   </option>
                 ))}
               </select>
@@ -363,26 +382,36 @@ export default function MeritList() {
           </div>
 
           <div className="min-w-32">
-            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5">Term</label>
+            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5">
+              Term
+            </label>
             <select
               value={selectedTerm}
-              onChange={e => setSelectedTerm(e.target.value)}
+              onChange={(e) => setSelectedTerm(e.target.value)}
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {TERMS.map(t => <option key={t}>{t}</option>)}
+              {TERMS.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
             </select>
           </div>
 
           <div className="min-w-28">
-            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5">Year</label>
+            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5">
+              Year
+            </label>
             <select
               value={selectedYear}
-              onChange={e => setSelectedYear(e.target.value)}
+              onChange={(e) => setSelectedYear(e.target.value)}
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {[-1, 0, 1].map(offset => {
+              {[-1, 0, 1].map((offset) => {
                 const y = (parseInt(CURRENT_YEAR) + offset).toString();
-                return <option key={y} value={y}>{y}</option>;
+                return (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                );
               })}
             </select>
           </div>
@@ -413,7 +442,9 @@ export default function MeritList() {
         <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-14 text-center">
           <Trophy className="w-10 h-10 text-slate-200 mx-auto mb-3" />
           <p className="font-medium text-slate-500">Select a class to view the merit list</p>
-          <p className="text-sm text-slate-400 mt-1">Scores entered in "Enter Scores" appear here ranked by performance.</p>
+          <p className="text-sm text-slate-400 mt-1">
+            Scores entered in "Enter Scores" appear here ranked by performance.
+          </p>
         </div>
       ) : loading ? (
         <div className="flex items-center justify-center h-40">
@@ -423,14 +454,18 @@ export default function MeritList() {
         <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-14 text-center">
           <BookOpen className="w-10 h-10 text-slate-200 mx-auto mb-3" />
           <p className="font-medium text-slate-500">No scores found for {selectedTerm}</p>
-          <p className="text-sm text-slate-400 mt-1">Enter scores in the "Enter Scores" page first.</p>
+          <p className="text-sm text-slate-400 mt-1">
+            Enter scores in the "Enter Scores" page first.
+          </p>
         </div>
       ) : (
         <>
           {/* Report header preview */}
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-4 overflow-hidden">
             <div className="bg-blue-700 px-6 py-5 text-center">
-              <h2 className="text-lg font-black text-white uppercase tracking-widest">CBC Class Performance List</h2>
+              <h2 className="text-lg font-black text-white uppercase tracking-widest">
+                CBC Class Performance List
+              </h2>
               <p className="text-blue-200 text-sm mt-1">{school?.name ?? ''}</p>
             </div>
             <div className="px-6 py-3 flex flex-wrap gap-x-8 gap-y-1 bg-slate-50 border-b border-slate-100">
@@ -457,10 +492,18 @@ export default function MeritList() {
                 {/* Header */}
                 <thead>
                   <tr className="bg-slate-800 text-white">
-                    <th className="px-3 py-3 text-center font-bold w-10 border-r border-slate-700">#</th>
-                    <th className="px-4 py-3 text-left font-bold min-w-36 border-r border-slate-700">Student Name</th>
-                    {subjects.map(sub => (
-                      <th key={sub.id} colSpan={2} className="px-2 py-3 text-center font-bold border-r border-slate-700">
+                    <th className="px-3 py-3 text-center font-bold w-10 border-r border-slate-700">
+                      #
+                    </th>
+                    <th className="px-4 py-3 text-left font-bold min-w-36 border-r border-slate-700">
+                      Student Name
+                    </th>
+                    {subjects.map((sub) => (
+                      <th
+                        key={sub.id}
+                        colSpan={2}
+                        className="px-2 py-3 text-center font-bold border-r border-slate-700"
+                      >
                         <div
                           style={{
                             fontSize: '10px',
@@ -474,17 +517,23 @@ export default function MeritList() {
                         </div>
                       </th>
                     ))}
-                    <th className="px-3 py-3 text-center font-bold w-16 border-r border-slate-700">Mean</th>
+                    <th className="px-3 py-3 text-center font-bold w-16 border-r border-slate-700">
+                      Mean
+                    </th>
                     <th className="px-3 py-3 text-center font-bold w-12">Pos.</th>
                   </tr>
                   {/* Sub-header: Score | Sub for each subject */}
                   <tr className="bg-slate-700 text-slate-200">
                     <th className="border-r border-slate-600" />
                     <th className="border-r border-slate-600" />
-                    {subjects.map(sub => (
+                    {subjects.map((sub) => (
                       <React.Fragment key={sub.id}>
-                        <th className="px-2 py-1.5 text-center text-[9px] font-medium border-r border-slate-600">Score</th>
-                        <th className="px-2 py-1.5 text-center text-[9px] font-medium border-r border-slate-600">Sub</th>
+                        <th className="px-2 py-1.5 text-center text-[9px] font-medium border-r border-slate-600">
+                          Score
+                        </th>
+                        <th className="px-2 py-1.5 text-center text-[9px] font-medium border-r border-slate-600">
+                          Sub
+                        </th>
                       </React.Fragment>
                     ))}
                     <th className="border-r border-slate-600" />
@@ -495,36 +544,50 @@ export default function MeritList() {
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((row, idx) => {
                     // Position medal colors
-                    const posClass = row.position === 1
-                      ? 'bg-amber-50'
-                      : row.position === 2
-                        ? 'bg-slate-50'
-                        : row.position === 3
-                          ? 'bg-orange-50'
-                          : idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50';
+                    const posClass =
+                      row.position === 1
+                        ? 'bg-amber-50'
+                        : row.position === 2
+                          ? 'bg-slate-50'
+                          : row.position === 3
+                            ? 'bg-orange-50'
+                            : idx % 2 === 0
+                              ? 'bg-white'
+                              : 'bg-slate-50/50';
 
                     return (
-                      <tr key={row.student.id} className={`${posClass} hover:bg-blue-50/30 transition`}>
+                      <tr
+                        key={row.student.id}
+                        className={`${posClass} hover:bg-blue-50/30 transition`}
+                      >
                         <td className="px-3 py-3 text-center font-bold text-slate-500 border-r border-slate-100">
                           {row.position}
                         </td>
                         <td className="px-4 py-3 font-semibold text-slate-900 border-r border-slate-100">
                           {row.student.name}
                         </td>
-                        {subjects.map(sub => {
+                        {subjects.map((sub) => {
                           const score = row.scores[sub.id];
                           const sl = row.subLevels[sub.id];
                           return (
                             <React.Fragment key={sub.id}>
                               <td className="px-2 py-3 text-center font-bold text-slate-900 border-r border-slate-50">
-                                {score !== undefined ? score : <span className="text-slate-300">—</span>}
+                                {score !== undefined ? (
+                                  score
+                                ) : (
+                                  <span className="text-slate-300">—</span>
+                                )}
                               </td>
                               <td className="px-2 py-3 text-center border-r border-slate-100">
                                 {sl ? (
-                                  <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ${getSubLevelColor(sl as any)}`}>
+                                  <span
+                                    className={`text-[9px] font-black px-1.5 py-0.5 rounded ${getSubLevelColor(sl as any)}`}
+                                  >
                                     {sl}
                                   </span>
-                                ) : <span className="text-slate-300 text-[9px]">—</span>}
+                                ) : (
+                                  <span className="text-slate-300 text-[9px]">—</span>
+                                )}
                               </td>
                             </React.Fragment>
                           );
@@ -533,11 +596,17 @@ export default function MeritList() {
                           <span className="font-black text-slate-900">{row.mean}%</span>
                         </td>
                         <td className="px-3 py-3 text-center">
-                          <span className={`font-black text-sm ${row.position === 1 ? 'text-amber-600' :
-                              row.position === 2 ? 'text-slate-500' :
-                                row.position === 3 ? 'text-orange-600' :
-                                  'text-slate-700'
-                            }`}>
+                          <span
+                            className={`font-black text-sm ${
+                              row.position === 1
+                                ? 'text-amber-600'
+                                : row.position === 2
+                                  ? 'text-slate-500'
+                                  : row.position === 3
+                                    ? 'text-orange-600'
+                                    : 'text-slate-700'
+                            }`}
+                          >
                             {row.position}
                           </span>
                         </td>
@@ -551,7 +620,7 @@ export default function MeritList() {
                     <td className="px-4 py-3 font-black text-white text-xs uppercase tracking-wide border-r border-blue-600">
                       Class Average
                     </td>
-                    {subjects.map(sub => {
+                    {subjects.map((sub) => {
                       const avg = subjectAverages[sub.id];
                       const sl = avg > 0 ? getSubLevelInfo(avg).subLevel : null;
                       return (
@@ -561,8 +630,12 @@ export default function MeritList() {
                           </td>
                           <td className="px-2 py-3 text-center border-r border-blue-600">
                             {sl ? (
-                              <span className="text-[9px] font-black bg-blue-500 text-white px-1.5 py-0.5 rounded">{sl}</span>
-                            ) : '—'}
+                              <span className="text-[9px] font-black bg-blue-500 text-white px-1.5 py-0.5 rounded">
+                                {sl}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </td>
                         </React.Fragment>
                       );
@@ -605,17 +678,14 @@ export default function MeritList() {
       {showPrintTip && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-xl p-6 w-[90%] max-w-sm text-center">
-
-            <h3 className="text-lg font-bold text-slate-900 mb-2">
-              Print Tip
-            </h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Print Tip</h3>
 
             <p className="text-sm text-slate-600 mb-4">
-              Disable <span className="font-semibold">"Headers and Footers"</span> in print settings.
+              Disable <span className="font-semibold">"Headers and Footers"</span> in print
+              settings.
             </p>
 
             <div className="flex gap-2 justify-center">
-
               {/* Cancel */}
               <button
                 onClick={() => {
@@ -641,7 +711,6 @@ export default function MeritList() {
               >
                 Continue
               </button>
-
             </div>
           </div>
         </div>
@@ -649,4 +718,3 @@ export default function MeritList() {
     </div>
   );
 }
-

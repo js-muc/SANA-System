@@ -130,34 +130,49 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
         {isSuperAdmin ? (
           <>
             <NavSectionLabel label="System" icon={Shield} />
-            <NavItem to="/superadmin" icon={Building2} label="Schools & Admins" end onClick={onClose} />
+            <NavItem
+              to="/superadmin"
+              icon={Building2}
+              label="Schools & Admins"
+              end
+              onClick={onClose}
+            />
           </>
         ) : (
           <>
-            <NavSectionLabel label={isAdmin ? 'School' : 'Overview'} icon={isAdmin ? Shield : undefined} />
-            <NavItem to="/" icon={LayoutDashboard} label={isAdmin ? 'School Dashboard' : 'Dashboard'} end onClick={onClose} />
+            <NavSectionLabel
+              label={isAdmin ? 'School' : 'Overview'}
+              icon={isAdmin ? Shield : undefined}
+            />
+            <NavItem
+              to="/"
+              icon={LayoutDashboard}
+              label={isAdmin ? 'School Dashboard' : 'Dashboard'}
+              end
+              onClick={onClose}
+            />
 
             {isAdmin ? (
               <>
                 <NavSectionLabel label="Monitor" icon={BarChart2} />
-                {adminOverviewNav.map(item => (
+                {adminOverviewNav.map((item) => (
                   <NavItem key={item.to} {...item} onClick={onClose} />
                 ))}
 
                 <NavSectionLabel label="Tools" icon={ClipboardList} />
-                {adminToolsNav.map(item => (
+                {adminToolsNav.map((item) => (
                   <NavItem key={item.to} {...item} onClick={onClose} />
                 ))}
 
                 <NavSectionLabel label="Curriculum" icon={GraduationCap} />
-                {adminManageNav.map(item => (
+                {adminManageNav.map((item) => (
                   <NavItem key={item.to} {...item} onClick={onClose} />
                 ))}
               </>
             ) : (
               <>
                 <NavSectionLabel label="Classroom" />
-                {teacherOnlyNav.map(item => (
+                {teacherOnlyNav.map((item) => (
                   <NavItem key={item.to} {...item} onClick={onClose} />
                 ))}
               </>
@@ -175,11 +190,13 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
             </span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-slate-900 truncate leading-none">{profile?.name ?? 'User'}</p>
+            <p className="text-sm font-medium text-slate-900 truncate leading-none">
+              {profile?.name ?? 'User'}
+            </p>
             <div className="flex items-center gap-1 mt-0.5">
               {(isAdmin || isSuperAdmin) && <Shield className="w-2.5 h-2.5 text-blue-500" />}
               <p className="text-[11px] text-slate-400 capitalize truncate">
-                {profile?.role === 'super_admin' ? 'Super Admin' : profile?.role ?? 'teacher'}
+                {profile?.role === 'super_admin' ? 'Super Admin' : (profile?.role ?? 'teacher')}
               </p>
             </div>
             {school && !isSuperAdmin && (

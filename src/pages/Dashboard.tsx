@@ -12,6 +12,7 @@ import {
   Activity,
   GraduationCap,
   UserCog,
+  Building2,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -29,9 +30,11 @@ import type { Student, Score, Profile } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { analyzeStudent, getRiskColor } from '../lib/riskEngine';
 import type { StudentRisk } from '../lib/riskEngine';
-import { Building2 } from 'lucide-react';
 
-type StudentWithRisk = Student & { risk: StudentRisk };
+type StudentWithRisk = Student & {
+  risk: StudentRisk;
+  class?: { name: string; id: string; level_id: string | null };
+};
 
 export default function Dashboard() {
   const { user, profile, school } = useAuth();
@@ -45,14 +48,19 @@ export default function Dashboard() {
   const [scores, setScores] = useState<Score[]>([]);
   const [teachers, setTeachers] = useState<Profile[]>([]);
   const [classCount, setClassCount] = useState(0);
-  const [levels, setLevels] = useState<{ id: string; name: string; pathway: string | null; sort_order: number }[]>([]);
-  const [classes, setClasses] = useState<{ id: string; level_id: string | null; teacher_id: string | null }[]>([]);
+  const [levels, setLevels] = useState<
+    { id: string; name: string; pathway: string | null; sort_order: number }[]
+  >([]);
+  const [classes, setClasses] = useState<
+    { id: string; level_id: string | null; teacher_id: string | null }[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Superadmin has no school data to load
     if (isSuperAdmin) return;
     if (!user) return;
+
     async function load() {
       const studentsQ = supabase.from('students').select('*, class:classes(*, level:levels(*))');
       const scoresQ = supabase.from('scores').select('*, subject:subjects(*)');
@@ -65,52 +73,96 @@ export default function Dashboard() {
         scoresQ.eq('teacher_id', user!.id);
       }
 
-      const ops: Promise<any>[] = [studentsQ, scoresQ];
+      // Supabase query builders are "thenable", not strict Promises.
+      // We cast them to standard Promises returning our expected shape.
+      type QueryResult = { data: unknown[] | null };
+
+      const ops: Promise<QueryResult>[] = [
+        Promise.resolve(studentsQ as unknown as Promise<QueryResult>),
+        Promise.resolve(scoresQ as unknown as Promise<QueryResult>),
+      ];
+
       if (isAdmin) {
         ops.push(
-          supabase.from('profiles').select('*').eq('role', 'teacher').eq('school_id', schoolId!),
-          supabase.from('classes').select('id, level_id, teacher_id').eq('school_id', schoolId!),
-          supabase.from('levels').select('id, name, pathway, sort_order').eq('school_id', schoolId!).order('sort_order'),
+          Promise.resolve(
+            supabase
+              .from('profiles')
+              .select('*')
+              .eq('role', 'teacher')
+              .eq('school_id', schoolId!) as unknown as Promise<QueryResult>
+          ),
+          Promise.resolve(
+            supabase
+              .from('classes')
+              .select('id, level_id, teacher_id')
+              .eq('school_id', schoolId!) as unknown as Promise<QueryResult>
+          ),
+          Promise.resolve(
+            supabase
+              .from('levels')
+              .select('id, name, pathway, sort_order')
+              .eq('school_id', schoolId!)
+              .order('sort_order') as unknown as Promise<QueryResult>
+          )
         );
       }
 
       const results = await Promise.all(ops);
-      setStudents(results[0].data ?? []);
-      setScores(results[1].data ?? []);
+
+      // Cast the unknown[] back to our specific types
+      setStudents((results[0].data ?? []) as Student[]);
+      setScores((results[1].data ?? []) as Score[]);
+
       if (isAdmin) {
-        setTeachers(results[2].data ?? []);
-        const classList = results[3].data ?? [];
+        setTeachers((results[2].data ?? []) as Profile[]);
+        const classList = (results[3].data ?? []) as {
+          id: string;
+          level_id: string | null;
+          teacher_id: string | null;
+        }[];
         setClasses(classList);
         setClassCount(classList.length);
-        setLevels(results[4].data ?? []);
+        setLevels(
+          (results[4].data ?? []) as {
+            id: string;
+            name: string;
+            pathway: string | null;
+            sort_order: number;
+          }[]
+        );
       }
       setLoading(false);
     }
+
     load();
-  }, [user, isAdmin]);
+  }, [user, isAdmin, isSuperAdmin, schoolId]);
 
   const studentsWithRisk = useMemo<StudentWithRisk[]>(
-    () => students.map(s => ({ ...s, risk: analyzeStudent(s.id, scores) })),
+    () => students.map((s) => ({ ...s, risk: analyzeStudent(s.id, scores) })),
     [students, scores]
   );
 
-  const safeStudents = studentsWithRisk.filter(s => s.risk.riskLevel === 'safe');
-  const atRiskStudents = studentsWithRisk.filter(s => s.risk.riskLevel === 'at-risk');
-  const criticalStudents = studentsWithRisk.filter(s => s.risk.riskLevel === 'critical');
+  const safeStudents = studentsWithRisk.filter((s) => s.risk.riskLevel === 'safe');
+  const atRiskStudents = studentsWithRisk.filter((s) => s.risk.riskLevel === 'at-risk');
+  const criticalStudents = studentsWithRisk.filter((s) => s.risk.riskLevel === 'critical');
   const overallAvg =
     studentsWithRisk.length > 0
-      ? Math.round(studentsWithRisk.reduce((sum, s) => sum + s.risk.overallAverage, 0) / studentsWithRisk.length)
+      ? Math.round(
+          studentsWithRisk.reduce((sum, s) => sum + s.risk.overallAverage, 0) /
+            studentsWithRisk.length
+        )
       : 0;
 
   const subjectAverages = useMemo(() => {
     const map = new Map<string, { name: string; total: number; count: number }>();
     for (const s of scores) {
-      const name = (s as any).subject?.name ?? 'Unknown';
+      // Safe cast for joined subject data
+      const name = (s as unknown as { subject?: { name: string } }).subject?.name ?? 'Unknown';
       if (!map.has(name)) map.set(name, { name, total: 0, count: 0 });
       map.get(name)!.total += s.score;
       map.get(name)!.count += 1;
     }
-    return Array.from(map.values()).map(v => ({
+    return Array.from(map.values()).map((v) => ({
       subject: v.name,
       average: Math.round((v.total / v.count) * 10) / 10,
     }));
@@ -137,21 +189,70 @@ export default function Dashboard() {
     return <SuperAdminSummary navigate={navigate} />;
   }
 
-  const greeting = new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening';
+  const greeting =
+    new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening';
 
   const stats = isAdmin
     ? [
-      { label: 'Total Students', value: students.length, icon: Users, iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
-      { label: 'Total Classes', value: classCount, icon: GraduationCap, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
-      { label: 'Active Teachers', value: teachers.length, icon: UserCog, iconBg: 'bg-slate-100', iconColor: 'text-slate-600' },
-      { label: 'School Average', value: `${overallAvg}%`, icon: TrendingUp, iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
-    ]
+        {
+          label: 'Total Students',
+          value: students.length,
+          icon: Users,
+          iconBg: 'bg-blue-100',
+          iconColor: 'text-blue-600',
+        },
+        {
+          label: 'Total Classes',
+          value: classCount,
+          icon: GraduationCap,
+          iconBg: 'bg-emerald-100',
+          iconColor: 'text-emerald-600',
+        },
+        {
+          label: 'Active Teachers',
+          value: teachers.length,
+          icon: UserCog,
+          iconBg: 'bg-slate-100',
+          iconColor: 'text-slate-600',
+        },
+        {
+          label: 'School Average',
+          value: `${overallAvg}%`,
+          icon: TrendingUp,
+          iconBg: 'bg-amber-100',
+          iconColor: 'text-amber-600',
+        },
+      ]
     : [
-      { label: 'Total Students', value: students.length, icon: Users, iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
-      { label: 'Class Average', value: `${overallAvg}%`, icon: TrendingUp, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
-      { label: 'At Risk', value: atRiskStudents.length, icon: AlertTriangle, iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
-      { label: 'Critical', value: criticalStudents.length, icon: XCircle, iconBg: 'bg-red-100', iconColor: 'text-red-600' },
-    ];
+        {
+          label: 'Total Students',
+          value: students.length,
+          icon: Users,
+          iconBg: 'bg-blue-100',
+          iconColor: 'text-blue-600',
+        },
+        {
+          label: 'Class Average',
+          value: `${overallAvg}%`,
+          icon: TrendingUp,
+          iconBg: 'bg-emerald-100',
+          iconColor: 'text-emerald-600',
+        },
+        {
+          label: 'At Risk',
+          value: atRiskStudents.length,
+          icon: AlertTriangle,
+          iconBg: 'bg-amber-100',
+          iconColor: 'text-amber-600',
+        },
+        {
+          label: 'Critical',
+          value: criticalStudents.length,
+          icon: XCircle,
+          iconBg: 'bg-red-100',
+          iconColor: 'text-red-600',
+        },
+      ];
 
   if (loading) {
     return (
@@ -225,11 +326,16 @@ export default function Dashboard() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {stats.map(stat => {
+        {stats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${stat.iconBg}`}>
+            <div
+              key={stat.label}
+              className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm"
+            >
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${stat.iconBg}`}
+              >
                 <Icon className={`w-4 h-4 ${stat.iconColor}`} />
               </div>
               <p className="text-2xl font-bold text-slate-900">{stat.value}</p>
@@ -242,15 +348,43 @@ export default function Dashboard() {
       {/* Admin: risk summary row */}
       {isAdmin && studentsWithRisk.length > 0 && (
         <div className="grid grid-cols-3 gap-4 mb-8">
-          {([
-            { label: 'Critical', count: criticalStudents.length, color: 'bg-red-50 border-red-100', text: 'text-red-700', dot: 'bg-red-500', icon: XCircle },
-            { label: 'At Risk', count: atRiskStudents.length, color: 'bg-amber-50 border-amber-100', text: 'text-amber-700', dot: 'bg-amber-500', icon: AlertTriangle },
-            { label: 'Safe', count: safeStudents.length, color: 'bg-emerald-50 border-emerald-100', text: 'text-emerald-700', dot: 'bg-emerald-500', icon: CheckCircle },
-          ] as const).map(item => {
+          {(
+            [
+              {
+                label: 'Critical',
+                count: criticalStudents.length,
+                color: 'bg-red-50 border-red-100',
+                text: 'text-red-700',
+                dot: 'bg-red-500',
+                icon: XCircle,
+              },
+              {
+                label: 'At Risk',
+                count: atRiskStudents.length,
+                color: 'bg-amber-50 border-amber-100',
+                text: 'text-amber-700',
+                dot: 'bg-amber-500',
+                icon: AlertTriangle,
+              },
+              {
+                label: 'Safe',
+                count: safeStudents.length,
+                color: 'bg-emerald-50 border-emerald-100',
+                text: 'text-emerald-700',
+                dot: 'bg-emerald-500',
+                icon: CheckCircle,
+              },
+            ] as const
+          ).map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.label} className={`rounded-2xl border p-5 flex items-center gap-4 ${item.color}`}>
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center bg-white shadow-sm`}>
+              <div
+                key={item.label}
+                className={`rounded-2xl border p-5 flex items-center gap-4 ${item.color}`}
+              >
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center bg-white shadow-sm`}
+                >
                   <Icon className={`w-5 h-5 ${item.text}`} />
                 </div>
                 <div>
@@ -259,7 +393,10 @@ export default function Dashboard() {
                 </div>
                 <div className="ml-auto text-right">
                   <p className={`text-xs font-medium ${item.text} opacity-60`}>
-                    {studentsWithRisk.length > 0 ? Math.round((item.count / studentsWithRisk.length) * 100) : 0}%
+                    {studentsWithRisk.length > 0
+                      ? Math.round((item.count / studentsWithRisk.length) * 100)
+                      : 0}
+                    %
                   </p>
                 </div>
               </div>
@@ -271,11 +408,13 @@ export default function Dashboard() {
       {/* Admin: Level breakdown */}
       {isAdmin && levels.length > 0 && (
         <div className="mb-8">
-          <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3">Level Breakdown</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3">
+            Level Breakdown
+          </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {levels.map(level => {
-              const levelClasses = classes.filter(c => c.level_id === level.id);
-              const assignedClasses = levelClasses.filter(c => !!c.teacher_id);
+            {levels.map((level) => {
+              const levelClasses = classes.filter((c) => c.level_id === level.id);
+              const assignedClasses = levelClasses.filter((c) => !!c.teacher_id);
               const displayName = level.pathway ? level.pathway : level.name;
               return (
                 <button
@@ -324,16 +463,28 @@ export default function Dashboard() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} tickLine={false} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#94a3b8' }} tickLine={false} />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fontSize: 11, fill: '#94a3b8' }}
+                    tickLine={false}
+                  />
                   <Tooltip
                     contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }}
-                    formatter={(v: number) => [`${v}%`, 'Average']}
+                    formatter={(v) => [`${v ?? 0}%`, 'Average']}
                   />
-                  <Area type="monotone" dataKey="average" stroke="#3b82f6" strokeWidth={2} fill="url(#colorAvg)" />
+                  <Area
+                    type="monotone"
+                    dataKey="average"
+                    stroke="#3b82f6"
+                    strokeWidth={2}
+                    fill="url(#colorAvg)"
+                  />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-40 flex items-center justify-center text-slate-400 text-sm">More data needed to show trend</div>
+              <div className="h-40 flex items-center justify-center text-slate-400 text-sm">
+                More data needed to show trend
+              </div>
             )}
           </div>
 
@@ -346,17 +497,27 @@ export default function Dashboard() {
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={subjectAverages} barSize={28}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                  <XAxis dataKey="subject" tick={{ fontSize: 10, fill: '#94a3b8' }} tickLine={false} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#94a3b8' }} tickLine={false} />
+                  <XAxis
+                    dataKey="subject"
+                    tick={{ fontSize: 10, fill: '#94a3b8' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fontSize: 11, fill: '#94a3b8' }}
+                    tickLine={false}
+                  />
                   <Tooltip
                     contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }}
-                    formatter={(v: number) => [`${v}%`, 'Average']}
+                    formatter={(value) => [`${Number(value || 0).toFixed(0)}%`, 'Average']}
                   />
                   <Bar dataKey="average" fill="#3b82f6" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-40 flex items-center justify-center text-slate-400 text-sm">No subject data yet</div>
+              <div className="h-40 flex items-center justify-center text-slate-400 text-sm">
+                No subject data yet
+              </div>
             )}
           </div>
         </div>
@@ -387,9 +548,30 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <StudentList title="Critical" icon={XCircle} students={criticalStudents} riskLevel="critical" onNavigate={navigate} showTeacher={isAdmin} />
-          <StudentList title="At Risk" icon={AlertTriangle} students={atRiskStudents} riskLevel="at-risk" onNavigate={navigate} showTeacher={isAdmin} />
-          <StudentList title="Safe" icon={CheckCircle} students={safeStudents} riskLevel="safe" onNavigate={navigate} showTeacher={isAdmin} />
+          <StudentList
+            title="Critical"
+            icon={XCircle}
+            students={criticalStudents}
+            riskLevel="critical"
+            onNavigate={navigate}
+            showTeacher={isAdmin}
+          />
+          <StudentList
+            title="At Risk"
+            icon={AlertTriangle}
+            students={atRiskStudents}
+            riskLevel="at-risk"
+            onNavigate={navigate}
+            showTeacher={isAdmin}
+          />
+          <StudentList
+            title="Safe"
+            icon={CheckCircle}
+            students={safeStudents}
+            riskLevel="safe"
+            onNavigate={navigate}
+            showTeacher={isAdmin}
+          />
         </div>
       )}
     </div>
@@ -414,15 +596,18 @@ function SuperAdminSummary({ navigate }: { navigate: (path: string) => void }) {
       ]);
       setSchoolCount(schoolsRes.count ?? 0);
       const profs = profilesRes.data ?? [];
-      setAdminCount(profs.filter(p => p.role === 'admin').length);
-      setTeacherCount(profs.filter(p => p.role === 'teacher').length);
-      setPendingCount(profs.filter(p => p.role === 'admin' && p.approval_status === 'pending').length);
+      setAdminCount(profs.filter((p) => p.role === 'admin').length);
+      setTeacherCount(profs.filter((p) => p.role === 'teacher').length);
+      setPendingCount(
+        profs.filter((p) => p.role === 'admin' && p.approval_status === 'pending').length
+      );
       setLoading(false);
     }
     load();
   }, []);
 
-  const greeting = new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening';
+  const greeting =
+    new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening';
 
   if (loading) {
     return (
@@ -468,15 +653,44 @@ function SuperAdminSummary({ navigate }: { navigate: (path: string) => void }) {
       {/* System stats — no student data */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
         {[
-          { label: 'Registered Schools', value: schoolCount, icon: Building2, bg: 'bg-blue-50', color: 'text-blue-600' },
-          { label: 'School Admins', value: adminCount, icon: UserCog, bg: 'bg-slate-50', color: 'text-slate-600' },
-          { label: 'Teachers', value: teacherCount, icon: Users, bg: 'bg-emerald-50', color: 'text-emerald-600' },
-          { label: 'Pending Approvals', value: pendingCount, icon: AlertTriangle, bg: 'bg-amber-50', color: 'text-amber-600' },
-        ].map(stat => {
+          {
+            label: 'Registered Schools',
+            value: schoolCount,
+            icon: Building2,
+            bg: 'bg-blue-50',
+            color: 'text-blue-600',
+          },
+          {
+            label: 'School Admins',
+            value: adminCount,
+            icon: UserCog,
+            bg: 'bg-slate-50',
+            color: 'text-slate-600',
+          },
+          {
+            label: 'Teachers',
+            value: teacherCount,
+            icon: Users,
+            bg: 'bg-emerald-50',
+            color: 'text-emerald-600',
+          },
+          {
+            label: 'Pending Approvals',
+            value: pendingCount,
+            icon: AlertTriangle,
+            bg: 'bg-amber-50',
+            color: 'text-amber-600',
+          },
+        ].map((stat) => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-center gap-4">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${stat.bg}`}>
+            <div
+              key={stat.label}
+              className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-center gap-4"
+            >
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${stat.bg}`}
+              >
                 <Icon className={`w-5 h-5 ${stat.color}`} />
               </div>
               <div>
@@ -510,11 +724,13 @@ function SuperAdminSummary({ navigate }: { navigate: (path: string) => void }) {
 
       {/* Scope note */}
       <div className="mt-5 bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4">
-        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">System Owner Scope</p>
+        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">
+          System Owner Scope
+        </p>
         <p className="text-xs text-slate-400 leading-relaxed">
-          As System Owner you manage schools and admin access only.
-          Student records, scores, classes, and learning area data are managed exclusively
-          by each school's own admin and teachers within their isolated environment.
+          As System Owner you manage schools and admin access only. Student records, scores,
+          classes, and learning area data are managed exclusively by each school's own admin and
+          teachers within their isolated environment.
         </p>
       </div>
     </div>
@@ -549,9 +765,11 @@ function StudentList({
       </div>
       <div className="divide-y divide-slate-50">
         {students.length === 0 ? (
-          <p className="px-5 py-6 text-center text-slate-400 text-sm">No students in this category</p>
+          <p className="px-5 py-6 text-center text-slate-400 text-sm">
+            No students in this category
+          </p>
         ) : (
-          students.slice(0, 5).map(s => (
+          students.slice(0, 5).map((s) => (
             <button
               key={s.id}
               onClick={() => onNavigate(`/students/${s.id}`)}
@@ -562,7 +780,7 @@ function StudentList({
                 <p className="text-sm font-medium text-slate-900 truncate">{s.name}</p>
                 <p className="text-xs text-slate-400 truncate">
                   {s.risk.overallAverage}% avg
-                  {showTeacher && (s as any).class?.name ? ` · ${(s as any).class.name}` : ''}
+                  {showTeacher && s.class?.name ? ` · ${s.class.name}` : ''}
                 </p>
               </div>
               <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 shrink-0 transition" />
@@ -570,7 +788,9 @@ function StudentList({
           ))
         )}
         {students.length > 5 && (
-          <p className="px-5 py-2.5 text-xs text-slate-400 text-center">+{students.length - 5} more</p>
+          <p className="px-5 py-2.5 text-xs text-slate-400 text-center">
+            +{students.length - 5} more
+          </p>
         )}
       </div>
     </div>
