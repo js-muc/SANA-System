@@ -9,17 +9,16 @@
 // Teacher selects class + term → scores load from DB → printable merit list.
 // All data is scoped to the logged-in teacher's school (RLS enforced at DB level).
 
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Trophy, Printer, BookOpen, ChevronDown, Info, Download } from 'lucide-react';
 import React from 'react';
 import { supabase } from '../lib/supabase';
 import type { Class, Subject, Student } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { getSubLevelInfo, getSubLevelColor } from '../lib/riskEngine';
+import { buildMeritRows, escapeHtml, type MeritRow } from '../lib/meritList';
+import { TERMS, CURRENT_YEAR, yearOptions } from '../lib/terms';
 import html2pdf from 'html2pdf.js';
-
-const TERMS = ['Term 1', 'Term 2', 'Term 3'];
-const CURRENT_YEAR = new Date().getFullYear().toString();
 
 // ── Print styles ───────────────────────────────────────────────────────────────
 const PRINT_CSS = `
@@ -48,17 +47,6 @@ tr:nth-child(even) td { background:#f8fafc; }
 @media print { body { padding:10px 12px; } @page { size:A4 landscape; margin:10mm; } }
 `;
 
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-type StudentRow = {
-  student: Student;
-  scores: Record<string, number>; // subjectId → score
-  subLevels: Record<string, string>; // subjectId → subLevel string
-  mean: number;
-  totalPoints: number;
-  position: number;
-};
-
 export default function MeritList() {
   const { user, profile, school } = useAuth();
   const schoolId = profile?.school_id ?? null;
@@ -70,7 +58,7 @@ export default function MeritList() {
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState<StudentRow[]>([]);
+  const [rows, setRows] = useState<MeritRow[]>([]);
   const [showPrintTip, setShowPrintTip] = useState(false);
   const [hasSeenPrintTip, setHasSeenPrintTip] = useState(false);
 
@@ -92,43 +80,57 @@ export default function MeritList() {
 
   // ── Load merit list data ────────────────────────────────────────────────────
 
+  // Incremented on every load; a response is applied only if it is still the latest.
+  const requestIdRef = useRef(0);
+
   const loadData = useCallback(async () => {
-    if (!selectedClassId || !user) return;
+    const requestId = ++requestIdRef.current;
+    const isStale = () => requestId !== requestIdRef.current;
+
+    if (!selectedClassId || !user) {
+      setRows([]);
+      setSubjects([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setRows([]);
 
-    const cls = classes.find((c) => c.id === selectedClassId);
-    const levelId = cls?.level_id ?? null;
-
-    // Load subjects for this level
-    const subjectsQuery = levelId
-      ? supabase.from('level_subjects').select('subject:subjects(*)').eq('level_id', levelId)
-      : Promise.resolve({ data: [] as any[] });
-
-    // Load students
-    const studentsQuery = supabase
-      .from('students')
-      .select('*')
-      .eq('class_id', selectedClassId)
-      .order('name');
-    if (!isAdmin) (studentsQuery as any).eq('teacher_id', user.id);
-
-    const [subjectsRes, studentsRes] = await Promise.all([subjectsQuery, studentsQuery]);
-
-    const subjectList: Subject[] = ((subjectsRes.data ?? []) as any[])
-      .map((ls: any) => ls.subject)
-      .filter(Boolean);
-
-    const studentList: Student[] = (studentsRes.data ?? []) as Student[];
-
-    if (studentList.length === 0 || subjectList.length === 0) {
-      setSubjects(subjectList);
-      setRows([]);
+    const levelId = classes.find((c) => c.id === selectedClassId)?.level_id ?? null;
+    if (!levelId) {
+      setSubjects([]);
       setLoading(false);
       return;
     }
 
-    // Load scores for this class + term
+    let studentsQuery = supabase
+      .from('students')
+      .select('*')
+      .eq('class_id', selectedClassId)
+      .order('name');
+    if (!isAdmin) studentsQuery = studentsQuery.eq('teacher_id', user.id);
+
+    const [subjectsRes, studentsRes] = await Promise.all([
+      supabase
+        .from('level_subjects')
+        .select('subject:subjects(*)')
+        .eq('level_id', levelId)
+        .returns<{ subject: Subject | null }[]>(),
+      studentsQuery.returns<Student[]>(),
+    ]);
+    if (isStale()) return;
+
+    const subjectList = (subjectsRes.data ?? [])
+      .map((ls) => ls.subject)
+      .filter((sub): sub is Subject => sub !== null);
+    const studentList = studentsRes.data ?? [];
+
+    if (studentList.length === 0 || subjectList.length === 0) {
+      setSubjects(subjectList);
+      setLoading(false);
+      return;
+    }
+
     const { data: scoresData } = await supabase
       .from('scores')
       .select('student_id, subject_id, score')
@@ -136,48 +138,30 @@ export default function MeritList() {
         'student_id',
         studentList.map((s) => s.id)
       )
-      .eq('term', selectedTerm);
+      .eq('term', selectedTerm)
+      .eq('year', selectedYear)
+      .returns<{ student_id: string; subject_id: string; score: number }[]>();
+    if (isStale()) return;
 
-    const scoreMap: Record<string, Record<string, number>> = {};
+    // A term can hold several assessments; a subject's score is their average.
+    const sums: Record<string, Record<string, { total: number; count: number }>> = {};
     for (const sc of scoresData ?? []) {
-      if (!scoreMap[sc.student_id]) scoreMap[sc.student_id] = {};
-      scoreMap[sc.student_id][sc.subject_id] = sc.score;
+      const cell = ((sums[sc.student_id] ??= {})[sc.subject_id] ??= { total: 0, count: 0 });
+      cell.total += Number(sc.score);
+      cell.count += 1;
+    }
+    const scoreMap: Record<string, Record<string, number>> = {};
+    for (const [studentId, bySubject] of Object.entries(sums)) {
+      scoreMap[studentId] = {};
+      for (const [subjectId, { total, count }] of Object.entries(bySubject)) {
+        scoreMap[studentId][subjectId] = Math.round((total / count) * 10) / 10;
+      }
     }
 
-    // Build rows with mean + sub-levels
-    const built: Omit<StudentRow, 'position'>[] = studentList.map((student) => {
-      const studentScores = scoreMap[student.id] ?? {};
-      const scoreValues = subjectList
-        .map((sub) => studentScores[sub.id])
-        .filter((v) => v !== undefined) as number[];
-
-      const mean =
-        scoreValues.length > 0
-          ? Math.round((scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length) * 10) / 10
-          : 0;
-
-      const totalPoints = subjectList.reduce((acc, sub) => {
-        const score = studentScores[sub.id];
-        return acc + (score !== undefined ? getSubLevelInfo(score).points : 0);
-      }, 0);
-
-      const subLevels: Record<string, string> = {};
-      for (const sub of subjectList) {
-        const score = studentScores[sub.id];
-        if (score !== undefined) subLevels[sub.id] = getSubLevelInfo(score).subLevel;
-      }
-
-      return { student, scores: studentScores, subLevels, mean, totalPoints };
-    });
-
-    // Sort by mean descending, assign positions
-    const sorted = [...built].sort((a, b) => b.mean - a.mean || b.totalPoints - a.totalPoints);
-    const withPositions: StudentRow[] = sorted.map((r, i) => ({ ...r, position: i + 1 }));
-
     setSubjects(subjectList);
-    setRows(withPositions);
+    setRows(buildMeritRows(studentList, subjectList, scoreMap));
     setLoading(false);
-  }, [selectedClassId, selectedTerm, classes, user, isAdmin]);
+  }, [selectedClassId, selectedTerm, selectedYear, classes, user, isAdmin]);
 
   useEffect(() => {
     loadData();
@@ -185,20 +169,26 @@ export default function MeritList() {
 
   // ── Subject averages (bottom row) ──────────────────────────────────────────
 
+  const rankedRows = useMemo(() => rows.filter((r) => r.position !== null), [rows]);
+
   const subjectAverages = useMemo(() => {
     const avgs: Record<string, number> = {};
     for (const sub of subjects) {
-      const vals = rows.map((r) => r.scores[sub.id]).filter((v) => v !== undefined) as number[];
+      const vals = rankedRows
+        .map((r) => r.scores[sub.id])
+        .filter((v): v is number => v !== undefined);
       avgs[sub.id] =
         vals.length > 0 ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : 0;
     }
     return avgs;
-  }, [rows, subjects]);
+  }, [rankedRows, subjects]);
 
   const classOverallMean = useMemo(() => {
-    if (rows.length === 0) return 0;
-    return Math.round((rows.reduce((a, r) => a + r.mean, 0) / rows.length) * 10) / 10;
-  }, [rows]);
+    if (rankedRows.length === 0) return 0;
+    return (
+      Math.round((rankedRows.reduce((a, r) => a + r.mean, 0) / rankedRows.length) * 10) / 10
+    );
+  }, [rankedRows]);
 
   // ── Print ──────────────────────────────────────────────────────────────────
 
@@ -206,7 +196,7 @@ export default function MeritList() {
     const subjectHeaders = subjects
       .map(
         (sub) =>
-          `<th colspan="2" class="subject-header"><div class="subject-label">${sub.name}</div></th>`
+          `<th colspan="2" class="subject-header"><div class="subject-label">${escapeHtml(sub.name)}</div></th>`
       )
       .join('');
 
@@ -226,12 +216,14 @@ export default function MeritList() {
           })
           .join('');
 
+        const pos = row.position ?? '—';
+        const flag = row.incomplete ? ' *' : '';
         return `<tr>
-        <td style="text-align:center">${row.position}</td>
-        <td class="name-col">${row.student.name}</td>
+        <td style="text-align:center">${pos}</td>
+        <td class="name-col">${escapeHtml(row.student.name)}${flag}</td>
         ${subjectCells}
-        <td style="font-weight:800">${row.mean}%</td>
-        <td class="pos-cell">${row.position}</td>
+        <td style="font-weight:800">${row.position === null ? '—' : `${row.mean}%`}</td>
+        <td class="pos-cell">${pos}</td>
       </tr>`;
       })
       .join('');
@@ -246,15 +238,15 @@ export default function MeritList() {
 
     return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
-<title>Merit List — ${selectedClass?.name ?? ''} ${selectedTerm}</title>
+<title>Merit List — ${escapeHtml(selectedClass?.name)} ${escapeHtml(selectedTerm)} ${escapeHtml(selectedYear)}</title>
 <style>${PRINT_CSS}</style>
 </head><body>
 <div class="report-title">CBC Class Performance List</div>
 <div class="meta-grid">
-  <div class="meta-item"><span class="meta-label">School:</span><span class="meta-value">${school?.name ?? ''}</span></div>
-  <div class="meta-item"><span class="meta-label">Class:</span><span class="meta-value">${selectedClass?.name ?? ''}</span></div>
-  <div class="meta-item"><span class="meta-label">Term:</span><span class="meta-value">${selectedTerm}</span></div>
-  <div class="meta-item"><span class="meta-label">Year:</span><span class="meta-value">${selectedYear}</span></div>
+  <div class="meta-item"><span class="meta-label">School:</span><span class="meta-value">${escapeHtml(school?.name)}</span></div>
+  <div class="meta-item"><span class="meta-label">Class:</span><span class="meta-value">${escapeHtml(selectedClass?.name)}</span></div>
+  <div class="meta-item"><span class="meta-label">Term:</span><span class="meta-value">${escapeHtml(selectedTerm)}</span></div>
+  <div class="meta-item"><span class="meta-label">Year:</span><span class="meta-value">${escapeHtml(selectedYear)}</span></div>
 </div>
 <table>
   <thead>
@@ -277,6 +269,7 @@ export default function MeritList() {
     </tr>
   </tbody>
 </table>
+${rows.some((r) => r.incomplete) ? '<div class="footer-note">* Some learning areas have no score; they count as 0 in the mean.</div>' : ''}
 <div class="footer-note">Generated by SANA OS · ${new Date().toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
 </body></html>`;
   }
@@ -290,18 +283,18 @@ export default function MeritList() {
     element.innerHTML = html;
 
     const opt = {
-      margin: [10, 10, 20, 10],
+      margin: [10, 10, 20, 10] as [number, number, number, number],
       filename:
         `Merit-List_${selectedClass?.name ?? 'Class'}_${selectedTerm}_${selectedYear}.pdf`.replace(
           /\s+/g,
           '-'
         ),
-      image: { type: 'jpeg', quality: 0.98 },
+      image: { type: 'jpeg' as const, quality: 0.98 },
       html2canvas: { scale: 2 },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' as const },
     };
 
-    (html2pdf as any)().set(opt).from(element).save();
+    html2pdf().set(opt).from(element).save();
   }
 
   function printMeritList() {
@@ -339,7 +332,7 @@ export default function MeritList() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  const hasData = rows.length > 0 && subjects.length > 0;
+  const hasData = rankedRows.length > 0 && subjects.length > 0;
 
   return (
     <div className="p-4 sm:p-6 max-w-full mx-auto">
@@ -373,7 +366,7 @@ export default function MeritList() {
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
-                    {(c as any).level?.name ? ` (${(c as any).level.name})` : ''}
+                    {c.level?.name ? ` (${c.level.name})` : ''}
                   </option>
                 ))}
               </select>
@@ -405,14 +398,11 @@ export default function MeritList() {
               onChange={(e) => setSelectedYear(e.target.value)}
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {[-1, 0, 1].map((offset) => {
-                const y = (parseInt(CURRENT_YEAR) + offset).toString();
-                return (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                );
-              })}
+              {yearOptions().map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -453,7 +443,7 @@ export default function MeritList() {
       ) : !hasData ? (
         <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-14 text-center">
           <BookOpen className="w-10 h-10 text-slate-200 mx-auto mb-3" />
-          <p className="font-medium text-slate-500">No scores found for {selectedTerm}</p>
+          <p className="font-medium text-slate-500">No scores found for {selectedTerm} {selectedYear}</p>
           <p className="text-sm text-slate-400 mt-1">
             Enter scores in the "Enter Scores" page first.
           </p>
@@ -474,6 +464,7 @@ export default function MeritList() {
                 { label: 'Term', value: selectedTerm },
                 { label: 'Year', value: selectedYear },
                 { label: 'Students', value: rows.length },
+                { label: 'Ranked', value: rankedRows.length },
                 { label: 'Subjects', value: subjects.length },
                 { label: 'Class Mean', value: `${classOverallMean}%` },
               ].map(({ label, value }) => (
@@ -545,7 +536,9 @@ export default function MeritList() {
                   {rows.map((row, idx) => {
                     // Position medal colors
                     const posClass =
-                      row.position === 1
+                      row.position === null
+                        ? 'bg-slate-50 opacity-60'
+                        : row.position === 1
                         ? 'bg-amber-50'
                         : row.position === 2
                           ? 'bg-slate-50'
@@ -561,10 +554,23 @@ export default function MeritList() {
                         className={`${posClass} hover:bg-blue-50/30 transition`}
                       >
                         <td className="px-3 py-3 text-center font-bold text-slate-500 border-r border-slate-100">
-                          {row.position}
+                          {row.position ?? '—'}
                         </td>
                         <td className="px-4 py-3 font-semibold text-slate-900 border-r border-slate-100">
                           {row.student.name}
+                          {row.incomplete && (
+                            <span
+                              title="Some learning areas have no score; they count as 0 in the mean"
+                              className="ml-1.5 text-[9px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded"
+                            >
+                              incomplete
+                            </span>
+                          )}
+                          {row.position === null && (
+                            <span className="ml-1.5 text-[9px] font-medium text-slate-500">
+                              no scores
+                            </span>
+                          )}
                         </td>
                         {subjects.map((sub) => {
                           const score = row.scores[sub.id];
@@ -581,7 +587,7 @@ export default function MeritList() {
                               <td className="px-2 py-3 text-center border-r border-slate-100">
                                 {sl ? (
                                   <span
-                                    className={`text-[9px] font-black px-1.5 py-0.5 rounded ${getSubLevelColor(sl as any)}`}
+                                    className={`text-[9px] font-black px-1.5 py-0.5 rounded ${getSubLevelColor(sl)}`}
                                   >
                                     {sl}
                                   </span>
@@ -593,7 +599,9 @@ export default function MeritList() {
                           );
                         })}
                         <td className="px-3 py-3 text-center border-r border-slate-100">
-                          <span className="font-black text-slate-900">{row.mean}%</span>
+                          <span className="font-black text-slate-900">
+                            {row.position === null ? '—' : `${row.mean}%`}
+                          </span>
                         </td>
                         <td className="px-3 py-3 text-center">
                           <span
@@ -607,7 +615,7 @@ export default function MeritList() {
                                     : 'text-slate-700'
                             }`}
                           >
-                            {row.position}
+                            {row.position ?? '—'}
                           </span>
                         </td>
                       </tr>
@@ -653,7 +661,8 @@ export default function MeritList() {
             <div className="px-5 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 <Info className="w-3.5 h-3.5" />
-                {rows.length} students · Ranked by mean score · {subjects.length} learning areas
+                {rankedRows.length} of {rows.length} students ranked · Mean over all{' '}
+                {subjects.length} learning areas (missing = 0)
               </div>
               <div className="flex items-center gap-2">
                 <button

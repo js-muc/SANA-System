@@ -18,8 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import type { Student, Subject, Class } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
-
-const TERMS = ['Term 1', 'Term 2', 'Term 3'];
+import { TERMS, CURRENT_YEAR, DEFAULT_ASSESSMENT, yearOptions } from '../lib/terms';
 
 type ScoreRow = {
   studentId: string;
@@ -44,6 +43,7 @@ export default function ScoreInput() {
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedClass, setSelectedClass] = useState<Class | null>(null);
   const [selectedTerm, setSelectedTerm] = useState('Term 1');
+  const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
 
   // Curriculum
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -121,9 +121,10 @@ export default function ScoreInput() {
     if (!selectedClassId || students.length === 0) return;
     loadSavedScores(
       students.map((s) => s.id),
-      selectedTerm
+      selectedTerm,
+      selectedYear
     );
-  }, [selectedClassId, selectedTerm, students]);
+  }, [selectedClassId, selectedTerm, selectedYear, students]);
 
   async function loadClassStructure(classId: string, levelId: string | null) {
     setSubjectsLoading(true);
@@ -151,14 +152,16 @@ export default function ScoreInput() {
     setSubjectsLoading(false);
   }
 
-  async function loadSavedScores(studentIds: string[], term: string) {
+  async function loadSavedScores(studentIds: string[], term: string, year: string) {
     if (studentIds.length === 0) return;
 
     const { data } = await supabase
       .from('scores')
       .select('student_id, subject_id, score')
       .in('student_id', studentIds)
-      .eq('term', term);
+      .eq('term', term)
+      .eq('year', year)
+      .eq('assessment', DEFAULT_ASSESSMENT);
 
     // Build map: studentId → subjectId → score
     const map: Record<string, Record<string, number>> = {};
@@ -201,6 +204,8 @@ export default function ScoreInput() {
       subject_id: string;
       score: number;
       term: string;
+      year: string;
+      assessment: string;
       teacher_id: string;
       school_id: string | null;
     }[] = [];
@@ -215,6 +220,8 @@ export default function ScoreInput() {
             subject_id: sub.id,
             score: num,
             term: selectedTerm,
+            year: selectedYear,
+            assessment: DEFAULT_ASSESSMENT,
             teacher_id: user!.id,
             school_id: schoolId,
           });
@@ -230,7 +237,7 @@ export default function ScoreInput() {
 
     const { error: err } = await supabase
       .from('scores')
-      .upsert(toUpsert, { onConflict: 'student_id,subject_id,term' });
+      .upsert(toUpsert, { onConflict: 'student_id,subject_id,term,year,assessment' });
 
     if (err) {
       setSaveError(err.message);
@@ -439,6 +446,28 @@ export default function ScoreInput() {
             </select>
           </div>
 
+          <div className="min-w-28">
+            <label className="block text-xs font-medium text-slate-500 mb-1.5 uppercase tracking-wide">
+              Year
+            </label>
+            <select
+              value={selectedYear}
+              onChange={(e) => {
+                setSelectedYear(e.target.value);
+                setSaveError('');
+                setSaveSuccess(false);
+                setHighlightMissing(false);
+              }}
+              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {yearOptions().map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {selectedClassId && (
             <button
               onClick={() => setShowAddStudent(!showAddStudent)}
@@ -471,7 +500,7 @@ export default function ScoreInput() {
                 )}
                 {Object.keys(savedScores).length > 0 && (
                   <span className="ml-2 text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">
-                    Existing {selectedTerm} scores loaded
+                    Existing {selectedTerm} {selectedYear} scores loaded
                   </span>
                 )}
               </div>
@@ -512,7 +541,7 @@ export default function ScoreInput() {
         <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 mb-4 flex-wrap">
           <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
           <p className="text-sm text-emerald-700 font-medium flex-1">
-            {selectedTerm} scores saved successfully!
+            {selectedTerm} {selectedYear} scores saved successfully!
           </p>
           <button
             onClick={() => navigate('/merit-list')}
