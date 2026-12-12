@@ -48,7 +48,7 @@ BEGIN
     'authenticated',
     'authenticated',
     'remowangai@gmail.com',
-    crypt('12345678M', gen_salt('bf')),
+    extensions.crypt('12345678M', extensions.gen_salt('bf')),
     now(),
     '',
     '',
