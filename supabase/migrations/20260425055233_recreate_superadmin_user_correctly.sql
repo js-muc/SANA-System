@@ -65,10 +65,10 @@ BEGIN
     false,
     now(),
     now()
-    ON CONFLICT (email) DO UPDATE SET
+  )
+  ON CONFLICT (email) DO UPDATE SET
       encrypted_password = EXCLUDED.encrypted_password,
       updated_at = now();
-  );
 
   -- Recreate the profile
   INSERT INTO public.profiles (id, name, role, approval_status, school_id)
