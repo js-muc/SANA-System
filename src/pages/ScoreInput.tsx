@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import type { Student, Subject, Class } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
-import { TERMS, CURRENT_YEAR, yearOptions } from '../lib/terms';
+import { TERMS, CURRENT_YEAR, DEFAULT_ASSESSMENT, yearOptions } from '../lib/terms';
 
 type ScoreRow = {
   studentId: string;
@@ -152,7 +152,7 @@ export default function ScoreInput() {
     setSubjectsLoading(false);
   }
 
-  async function loadSavedScores(studentIds: string[], term: string, year: number) {
+  async function loadSavedScores(studentIds: string[], term: string, year: string) {
     if (studentIds.length === 0) return;
 
     const { data } = await supabase
@@ -160,7 +160,8 @@ export default function ScoreInput() {
       .select('student_id, subject_id, score')
       .in('student_id', studentIds)
       .eq('term', term)
-      .eq('year', year);
+      .eq('year', year)
+      .eq('assessment', DEFAULT_ASSESSMENT);
 
     // Build map: studentId → subjectId → score
     const map: Record<string, Record<string, number>> = {};
@@ -203,7 +204,8 @@ export default function ScoreInput() {
       subject_id: string;
       score: number;
       term: string;
-      year: number;
+      year: string;
+      assessment: string;
       teacher_id: string;
       school_id: string | null;
     }[] = [];
@@ -219,6 +221,7 @@ export default function ScoreInput() {
             score: num,
             term: selectedTerm,
             year: selectedYear,
+            assessment: DEFAULT_ASSESSMENT,
             teacher_id: user!.id,
             school_id: schoolId,
           });
@@ -234,7 +237,7 @@ export default function ScoreInput() {
 
     const { error: err } = await supabase
       .from('scores')
-      .upsert(toUpsert, { onConflict: 'student_id,subject_id,term,year' });
+      .upsert(toUpsert, { onConflict: 'student_id,subject_id,term,year,assessment' });
 
     if (err) {
       setSaveError(err.message);
@@ -450,7 +453,7 @@ export default function ScoreInput() {
             <select
               value={selectedYear}
               onChange={(e) => {
-                setSelectedYear(Number(e.target.value));
+                setSelectedYear(e.target.value);
                 setSaveError('');
                 setSaveSuccess(false);
                 setHighlightMissing(false);

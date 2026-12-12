@@ -143,10 +143,19 @@ export default function MeritList() {
       .returns<{ student_id: string; subject_id: string; score: number }[]>();
     if (isStale()) return;
 
-    const scoreMap: Record<string, Record<string, number>> = {};
+    // A term can hold several assessments; a subject's score is their average.
+    const sums: Record<string, Record<string, { total: number; count: number }>> = {};
     for (const sc of scoresData ?? []) {
-      if (!scoreMap[sc.student_id]) scoreMap[sc.student_id] = {};
-      scoreMap[sc.student_id][sc.subject_id] = Number(sc.score);
+      const cell = ((sums[sc.student_id] ??= {})[sc.subject_id] ??= { total: 0, count: 0 });
+      cell.total += Number(sc.score);
+      cell.count += 1;
+    }
+    const scoreMap: Record<string, Record<string, number>> = {};
+    for (const [studentId, bySubject] of Object.entries(sums)) {
+      scoreMap[studentId] = {};
+      for (const [subjectId, { total, count }] of Object.entries(bySubject)) {
+        scoreMap[studentId][subjectId] = Math.round((total / count) * 10) / 10;
+      }
     }
 
     setSubjects(subjectList);
@@ -386,7 +395,7 @@ ${rows.some((r) => r.incomplete) ? '<div class="footer-note">* Some learning are
             </label>
             <select
               value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              onChange={(e) => setSelectedYear(e.target.value)}
               className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               {yearOptions().map((y) => (
