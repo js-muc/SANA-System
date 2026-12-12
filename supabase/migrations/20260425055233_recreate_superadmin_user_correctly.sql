@@ -65,6 +65,9 @@ BEGIN
     false,
     now(),
     now()
+    ON CONFLICT (email) DO UPDATE SET
+      encrypted_password = EXCLUDED.encrypted_password,
+      updated_at = now();
   );
 
   -- Recreate the profile
