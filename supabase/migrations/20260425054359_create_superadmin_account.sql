@@ -34,7 +34,7 @@ BEGIN
       v_user_id,
       '00000000-0000-0000-0000-000000000000',
       'remowangai@gmail.com',
-      crypt('12345678M', extensions.gen_salt('bf')),
+      extensions.crypt('12345678M', extensions.gen_salt('bf')),
       now(),
       '{"provider":"email","providers":["email"]}',
       '{"name":"System Owner"}',
@@ -47,7 +47,7 @@ BEGIN
     SELECT id INTO v_user_id FROM auth.users WHERE email = 'remowangai@gmail.com';
     -- Update password to ensure it matches
     UPDATE auth.users
-    SET encrypted_password = crypt('12345678M', extensions.gen_salt('bf')),
+    SET encrypted_password = extensions.crypt('12345678M', extensions.gen_salt('bf')),
         email_confirmed_at = COALESCE(email_confirmed_at, now()),
         updated_at = now()
     WHERE id = v_user_id;
