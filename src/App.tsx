@@ -161,10 +161,13 @@ export function ProtectedRoutes() {
   );
 }
 
-function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+export function PublicRoute({ children }: { children: React.ReactNode }) {
+  const { user, profile, loading } = useAuth();
   if (loading) return null;
-  if (user) return <Navigate to="/" replace />;
+  // Only bounce to the app once the profile has loaded. ProtectedRoutes
+  // sends a user without a profile back to /login, so redirecting on
+  // `user` alone loops /login -> / -> /login (Maximum update depth).
+  if (user && profile) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
