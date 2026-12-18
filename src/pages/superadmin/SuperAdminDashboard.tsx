@@ -32,6 +32,9 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { School, Profile } from '../../lib/supabase';
+import { createAccount } from '../../lib/accounts';
+import type { CreatedAccount } from '../../lib/accounts';
+import AccountCreatedNotice from '../../components/AccountCreatedNotice';
 
 type ProfileWithSchool = Profile & { school?: School };
 
@@ -87,7 +90,7 @@ export default function SuperAdminDashboard() {
   const [addingAdminForSchool, setAddingAdminForSchool] = useState<string | null>(null);
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
+  const [createdAccount, setCreatedAccount] = useState<CreatedAccount | null>(null);
   const [creatingAdmin, setCreatingAdmin] = useState(false);
 
   // Orphan account actions
@@ -226,42 +229,28 @@ export default function SuperAdminDashboard() {
 
   // ── Create admin account for a school ────────────────────────────────────
 
-  async function handleCreateAdmin(schoolId: string, schoolName: string) {
-    if (!adminName.trim() || !adminEmail.trim() || adminPassword.length < 6) {
-      flash('Fill all fields and use a password of at least 6 characters.', true);
+  async function handleCreateAdmin(schoolId: string) {
+    if (!adminName.trim() || !adminEmail.trim()) {
+      flash('Enter a name and an email address.', true);
       return;
     }
     setCreatingAdmin(true);
-    const { data, error: signUpErr } = await supabase.auth.signUp({
-      email: adminEmail.trim(),
-      password: adminPassword,
+    const { data, error: createErr } = await createAccount({
+      name: adminName,
+      email: adminEmail,
+      role: 'admin',
+      schoolId,
     });
-    if (signUpErr) {
-      flash(signUpErr.message, true);
-      setCreatingAdmin(false);
+    setCreatingAdmin(false);
+    if (createErr !== null) {
+      flash(createErr, true);
       return;
     }
-    if (data.user) {
-      const { error: profileErr } = await supabase.from('profiles').insert({
-        id: data.user.id,
-        name: adminName.trim(),
-        role: 'admin',
-        approval_status: 'approved',
-        school_id: schoolId,
-      });
-      if (profileErr) {
-        flash(profileErr.message, true);
-        setCreatingAdmin(false);
-        return;
-      }
-      await load();
-      setAddingAdminForSchool(null);
-      setAdminName('');
-      setAdminEmail('');
-      setAdminPassword('');
-      flash(`Admin account created for ${adminName.trim()} at ${schoolName}.`);
-    }
-    setCreatingAdmin(false);
+    setProfiles((prev) => [...prev, data.profile].sort((a, b) => a.name.localeCompare(b.name)));
+    setCreatedAccount(data);
+    setAddingAdminForSchool(null);
+    setAdminName('');
+    setAdminEmail('');
   }
 
   // ── Orphan account actions ─────────────────────────────────────────────────
@@ -372,6 +361,14 @@ export default function SuperAdminDashboard() {
           <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
           <p className="text-sm text-emerald-700">{success}</p>
         </div>
+      )}
+
+      {createdAccount && (
+        <AccountCreatedNotice
+          key={createdAccount.profile.id}
+          account={createdAccount}
+          onClose={() => setCreatedAccount(null)}
+        />
       )}
 
       {/* ── Pending approvals banner ── */}
@@ -698,7 +695,6 @@ export default function SuperAdminDashboard() {
                           setAddingAdminForSchool(isAddingAdmin ? null : school.id);
                           setAdminName('');
                           setAdminEmail('');
-                          setAdminPassword('');
                         }}
                         className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 transition"
                       >
@@ -713,7 +709,7 @@ export default function SuperAdminDashboard() {
                         <p className="text-xs font-bold text-slate-600 mb-3">
                           Create Admin Account for {school.name}
                         </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <input
                             type="text"
                             value={adminName}
@@ -728,17 +724,10 @@ export default function SuperAdminDashboard() {
                             placeholder="admin@school.ac.ke"
                             className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                           />
-                          <input
-                            type="password"
-                            value={adminPassword}
-                            onChange={(e) => setAdminPassword(e.target.value)}
-                            placeholder="Password (min 6 chars)"
-                            className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
                         </div>
                         <div className="flex gap-3 mt-3">
                           <button
-                            onClick={() => handleCreateAdmin(school.id, school.name)}
+                            onClick={() => handleCreateAdmin(school.id)}
                             disabled={creatingAdmin}
                             className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
                           >

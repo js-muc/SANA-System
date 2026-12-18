@@ -11,6 +11,7 @@ export type Profile = {
   role: 'teacher' | 'admin' | 'super_admin';
   approval_status: 'pending' | 'approved' | 'rejected';
   school_id: string | null;
+  must_change_password: boolean;
   created_at: string;
 };
 

@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import PendingApproval from './pages/PendingApproval';
+import SetPassword from './pages/SetPassword';
 import Dashboard from './pages/Dashboard';
 import ScoreInput from './pages/ScoreInput';
 import StudentsList from './pages/StudentsList';
@@ -59,7 +60,7 @@ export function SuperAdminRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function ProtectedRoutes() {
+export function ProtectedRoutes() {
   const { user, profile, loading } = useAuth();
 
   if (loading) {
@@ -80,6 +81,10 @@ function ProtectedRoutes() {
   // SECURITY FIX: If profile fails to load, redirect to login instead of hanging
   if (!profile) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (profile.must_change_password) {
+    return <SetPassword />;
   }
 
   if (

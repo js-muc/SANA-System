@@ -10,11 +10,15 @@ import {
   TrendingUp,
   TrendingDown,
   Minus,
+  Plus,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Profile, Student, Score, Class } from '../../lib/supabase';
 import { getCBCLevel, getCBCColor, getCBCSubLevel } from '../../lib/riskEngine';
 import { useAuth } from '../../contexts/AuthContext';
+import { createAccount } from '../../lib/accounts';
+import type { CreatedAccount } from '../../lib/accounts';
+import AccountCreatedNotice from '../../components/AccountCreatedNotice';
 
 type TeacherStats = Profile & {
   assignedClass: Class | null;
@@ -41,6 +45,14 @@ export default function AdminTeachers() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+
+  // Add teacher form
+  const [showAddTeacher, setShowAddTeacher] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createdAccount, setCreatedAccount] = useState<CreatedAccount | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -73,6 +85,28 @@ export default function AdminTeachers() {
     }
     load();
   }, [schoolId]);
+
+  async function handleAddTeacher(e: React.FormEvent) {
+    e.preventDefault();
+    setCreateError('');
+    setCreating(true);
+    const { data, error } = await createAccount({
+      name: newName,
+      email: newEmail,
+      role: 'teacher',
+      schoolId: schoolId ?? undefined,
+    });
+    setCreating(false);
+    if (error !== null) {
+      setCreateError(error);
+      return;
+    }
+    setTeachers((prev) => [...prev, data.profile].sort((a, b) => a.name.localeCompare(b.name)));
+    setCreatedAccount(data);
+    setShowAddTeacher(false);
+    setNewName('');
+    setNewEmail('');
+  }
 
   const teacherStats = useMemo<TeacherStats[]>(() => {
     return teachers.map((t) => {
@@ -141,8 +175,79 @@ export default function AdminTeachers() {
               All registered teachers and their performance contribution
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowAddTeacher((open) => !open);
+              setCreateError('');
+            }}
+            aria-expanded={showAddTeacher}
+            className="ml-auto flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+          >
+            <Plus className="w-4 h-4" />
+            Add teacher
+          </button>
         </div>
       </div>
+
+      {createdAccount && (
+        <AccountCreatedNotice
+          key={createdAccount.profile.id}
+          account={createdAccount}
+          onClose={() => setCreatedAccount(null)}
+        />
+      )}
+
+      {showAddTeacher && (
+        <form
+          onSubmit={handleAddTeacher}
+          className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 mb-6"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-xs font-medium text-slate-500">
+              Full name
+              <input
+                type="text"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                required
+                className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </label>
+            <label className="text-xs font-medium text-slate-500">
+              Email
+              <input
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                required
+                className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </label>
+          </div>
+          {createError && (
+            <p role="alert" className="text-sm text-red-600 mt-3">
+              {createError}
+            </p>
+          )}
+          <div className="flex gap-3 mt-4">
+            <button
+              type="submit"
+              disabled={creating}
+              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+            >
+              {creating ? 'Creating…' : 'Create account'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddTeacher(false)}
+              className="text-sm text-slate-500 hover:text-slate-700 px-3 py-2 transition"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
@@ -217,9 +322,7 @@ export default function AdminTeachers() {
         <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-14 text-center">
           <UserCog className="w-12 h-12 text-slate-200 mx-auto mb-3" />
           <p className="font-semibold text-slate-600">No teachers registered yet</p>
-          <p className="text-sm text-slate-400 mt-1">
-            Teachers appear here after they create an account and are approved.
-          </p>
+          <p className="text-sm text-slate-400 mt-1">Use “Add teacher” to create their accounts.</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-slate-400 text-sm">
