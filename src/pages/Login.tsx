@@ -1,56 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Brain, Eye, EyeOff, AlertCircle, School } from 'lucide-react';
+import { Brain, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
-import type { School as SchoolType } from '../lib/supabase';
 
 export default function Login() {
-  const { signIn, signUp } = useAuth();
+  const { signIn } = useAuth();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'teacher' | 'admin'>('teacher');
-  const [schoolId, setSchoolId] = useState('');
-  const [schools, setSchools] = useState<SchoolType[]>([]);
-  const [loadingSchools, setLoadingSchools] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (mode === 'signup') {
-      setLoadingSchools(true);
-      supabase
-        .from('schools')
-        .select('*')
-        .order('name')
-        .then(({ data }) => {
-          setSchools(data ?? []);
-          if (data && data.length > 0) setSchoolId(data[0].id);
-          setLoadingSchools(false);
-        });
-    }
-  }, [mode]);
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-
-    if (mode === 'signup' && !schoolId) {
-      setError('Please select your school.');
-      return;
-    }
-
     setLoading(true);
-    const result =
-      mode === 'login'
-        ? await signIn(email, password)
-        : await signUp(email, password, name, schoolId, role);
-
+    const result = await signIn(email, password);
     setLoading(false);
 
     if (result.error) {
@@ -76,53 +43,7 @@ export default function Login() {
 
         {/* Card */}
         <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-8 shadow-2xl">
-          {/* Tab switcher */}
-          <div className="flex bg-white/5 rounded-xl p-1 mb-6">
-            <button
-              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                mode === 'login'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
-            >
-              Sign In
-            </button>
-            <button
-              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                mode === 'signup'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              onClick={() => {
-                setMode('signup');
-                setError('');
-              }}
-            >
-              Create Account
-            </button>
-          </div>
-
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'signup' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  placeholder="Jane Muthoni"
-                  className="w-full bg-white/5 border border-white/10 text-white placeholder-slate-500 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                />
-              </div>
-            )}
-
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
                 Email
@@ -161,71 +82,6 @@ export default function Login() {
               </div>
             </div>
 
-            {mode === 'signup' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
-                  School
-                </label>
-                {loadingSchools ? (
-                  <div className="flex items-center gap-2 py-3 px-4 bg-white/5 border border-white/10 rounded-xl">
-                    <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-sm text-slate-400">Loading schools...</span>
-                  </div>
-                ) : schools.length === 0 ? (
-                  <div className="flex items-center gap-2 py-3 px-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-                    <School className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span className="text-sm text-amber-400">
-                      No schools registered yet. Contact your system administrator.
-                    </span>
-                  </div>
-                ) : (
-                  <select
-                    value={schoolId}
-                    onChange={(e) => setSchoolId(e.target.value)}
-                    required
-                    className="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                  >
-                    {schools.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <p className="text-xs text-slate-500 mt-1.5">Select the school you belong to.</p>
-              </div>
-            )}
-
-            {mode === 'signup' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wide">
-                  Role
-                </label>
-                <div className="flex gap-3">
-                  {(['teacher', 'admin'] as const).map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setRole(r)}
-                      className={`flex-1 py-3 rounded-xl text-sm font-medium transition-all border ${
-                        role === r
-                          ? 'bg-blue-500/20 border-blue-500 text-blue-400'
-                          : 'bg-white/5 border-white/10 text-slate-400 hover:border-white/20'
-                      }`}
-                    >
-                      {r.charAt(0).toUpperCase() + r.slice(1)}
-                    </button>
-                  ))}
-                </div>
-                {role === 'admin' && (
-                  <p className="text-xs text-amber-400 mt-1.5">
-                    Admin accounts require approval from the system administrator before access is
-                    granted.
-                  </p>
-                )}
-              </div>
-            )}
-
             {error && (
               <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
                 <AlertCircle className="w-4 h-4 text-red-400 mt-0.5 shrink-0" />
@@ -235,12 +91,16 @@ export default function Login() {
 
             <button
               type="submit"
-              disabled={loading || (mode === 'signup' && (loadingSchools || schools.length === 0))}
+              disabled={loading}
               className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all duration-200 shadow-lg shadow-blue-500/20 text-sm mt-2"
             >
-              {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+              {loading ? 'Please wait...' : 'Sign In'}
             </button>
           </form>
+
+          <p className="text-center text-slate-400 text-xs mt-6">
+            Need an account? Ask your school administrator.
+          </p>
         </div>
 
         <p className="text-center text-slate-600 text-xs mt-6">

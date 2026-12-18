@@ -11,13 +11,6 @@ type AuthContextType = {
   school: School | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (
-    email: string,
-    password: string,
-    name: string,
-    schoolId: string,
-    role: 'teacher' | 'admin'
-  ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
@@ -108,29 +101,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   }
 
-  // Teachers are approved immediately. Admins start as 'pending' until super_admin approves.
-  async function signUp(
-    email: string,
-    password: string,
-    name: string,
-    schoolId: string,
-    role: 'teacher' | 'admin'
-  ): Promise<{ error: string | null }> {
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return { error: error.message };
-    if (data.user) {
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: data.user.id,
-        name,
-        role,
-        approval_status: role === 'admin' ? 'pending' : 'approved',
-        school_id: schoolId,
-      });
-      if (profileError) return { error: profileError.message };
-    }
-    return { error: null };
-  }
-
   async function refreshProfile() {
     if (user) await loadProfile(user.id);
   }
@@ -149,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, session, profile, school, loading, signIn, signUp, signOut, refreshProfile }}
+      value={{ user, session, profile, school, loading, signIn, signOut, refreshProfile }}
     >
       {children}
     </AuthContext.Provider>
