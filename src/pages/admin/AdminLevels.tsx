@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Layers,
   CheckCircle,
@@ -56,20 +56,15 @@ export default function AdminLevels() {
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (schoolId) load();
-  }, [schoolId]);
-
-  async function load() {
+    const load = useCallback(async () => {
+    if (!schoolId) return;
     const [levelsRes, subjectsRes, lsRes] = await Promise.all([
       supabase.from('levels').select('*').order('sort_order'),
-
-      supabase.from('subjects').select('*').eq('school_id', schoolId!).order('name'),
-
+      supabase.from('subjects').select('*').eq('school_id', schoolId).order('name'),
       supabase.from('level_subjects').select('*'),
     ]);
 
-    // ✅ Debug logs (safe)
+    // Debug logs (safe)
     console.log('SCHOOL ID USED:', schoolId);
     console.log('LEVELS RESPONSE:', levelsRes);
     console.log('LEVELS ERROR:', levelsRes.error);
@@ -79,12 +74,22 @@ export default function AdminLevels() {
     setLevels(levelList);
     setSubjects(subjectsRes.data ?? []);
     setLevelSubjects(lsRes.data ?? []);
-
-    if (levelList.length > 0 && !selectedLevelId) {
-      selectLevel(levelList[0].id, lsRes.data ?? []);
-    }
     setLoading(false);
-  }
+  }, [schoolId]);
+
+  useEffect(() => {
+    if (schoolId) load();
+  }, [schoolId, load]);
+
+  // Auto-select the first level once data has loaded and no level is selected yet.
+  useEffect(() => {
+    if (loading || levels.length === 0 || selectedLevelId) return;
+    const first = levels[0];
+    setSelectedLevelId(first.id);
+    setSelectedSubjectIds(
+      new Set(levelSubjects.filter((ls) => ls.level_id === first.id).map((ls) => ls.subject_id))
+    );
+  }, [loading, levels, selectedLevelId, levelSubjects]);
 
   function selectLevel(levelId: string, lsList?: LevelSubject[]) {
     setSelectedLevelId(levelId);
@@ -112,7 +117,7 @@ export default function AdminLevels() {
     setError('');
     setSuccess('');
 
-    // ✅ ADD THIS BLOCK HERE
+  
     const { data: userData } = await supabase.auth.getUser();
     console.log('CURRENT USER:', userData);
     console.log('SCHOOL ID:', schoolId);

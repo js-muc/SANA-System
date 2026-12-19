@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import {useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart2, Filter, Search, X, TrendingUp, FileText, BookOpen } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Score, Profile, Class, Subject, Level } from '../../lib/supabase';
@@ -46,24 +46,14 @@ export default function AdminResults() {
 
   console.log('STUDENTS:', students);
 
-  useEffect(() => {
-    if (!profile?.school_id) {
-      console.log('⏳ Waiting for profile...');
-      return;
-    }
+    const schoolId = profile?.school_id;
 
-    console.log('AUTH READY ✅', profile.school_id);
-    load();
-  }, [profile?.school_id]);
-
-  async function load() {
-    console.log('LOAD FUNCTION STARTED 🚀');
+  const load = useCallback(async () => {
+    console.log('LOAD FUNCTION STARTED');
 
     try {
-      const schoolId = profile?.school_id;
-
       if (!schoolId) {
-        console.log('❌ No schoolId — skipping fetch');
+        console.log('No schoolId — skipping fetch');
         return;
       }
 
@@ -121,13 +111,22 @@ export default function AdminResults() {
       setLevels(levelsRes.data ?? []);
       setStudents(studentsRes.data ?? []);
 
-      console.log('✅ DATA SET SUCCESSFULLY');
-    } catch (err) {
-      console.error('💥 LOAD CRASH:', err);
+      console.log('DATA SET SUCCESSFULLY');
+        } catch (err) {
+      console.error('LOAD CRASH:', err);
     } finally {
       setLoading(false);
     }
-  }
+  }, [schoolId]);
+
+  useEffect(() => {
+    if (!schoolId) {
+      console.log('Waiting for profile...');
+      return;
+    }
+    console.log('AUTH READY', schoolId);
+    load();
+  }, [schoolId, load]);
   const classMap = useMemo(() => new Map(classes.map((c) => [c.id, c])), [classes]);
   const levelMap = useMemo(() => new Map(levels.map((l) => [l.id, l])), [levels]);
 

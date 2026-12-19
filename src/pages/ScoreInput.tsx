@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import {useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle,
   Plus,
@@ -37,7 +37,7 @@ export default function ScoreInput() {
   const navigate = useNavigate();
   const schoolId = profile?.school_id ?? null;
   const isAdmin = profile?.role === 'admin';
-
+  const userId = user?.id;
   // Class / term selection
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClassId, setSelectedClassId] = useState('');
@@ -99,11 +99,41 @@ export default function ScoreInput() {
     if (!isAdmin && classes.length === 1 && !selectedClassId) {
       setSelectedClassId(classes[0].id);
     }
-  }, [classes, isAdmin]);
+  }, [classes, isAdmin, selectedClassId]);
+
+    // ── Load class structure (students + subjects for a level) ────────────────
+  const loadClassStructure = useCallback(
+    async (classId: string, levelId: string | null) => {
+      if (!userId) return;
+      setSubjectsLoading(true);
+
+      const studentsQ = supabase.from('students').select('*').eq('class_id', classId).order('name');
+      if (!isAdmin) studentsQ.eq('teacher_id', userId);
+
+      const [studentsRes, subjectsRes] = await Promise.all([
+        studentsQ,
+        levelId
+          ? supabase.from('level_subjects').select('subject:subjects(*)').eq('level_id', levelId)
+          : Promise.resolve({ data: [] }),
+      ]);
+
+      const studentList: Student[] = studentsRes.data ?? [];
+      const subjectList: Subject[] = ((subjectsRes.data ?? []) as any[])
+        .map((ls) => ls.subject)
+        .filter(Boolean);
+
+      setStudents(studentList);
+      setSubjects(subjectList);
+      setRows(studentList.map((s) => ({ studentId: s.id, studentName: s.name, scores: {} })));
+      setSavedScores({});
+      setSubjectsLoading(false);
+    },
+    [isAdmin, userId]
+  );
 
   // ── Load students + subjects when class changes ───────────────────────────
   useEffect(() => {
-    if (!user || !selectedClassId) {
+    if (!userId || !selectedClassId) {
       setStudents([]);
       setSubjects([]);
       setRows([]);
@@ -114,7 +144,7 @@ export default function ScoreInput() {
     const cls = classes.find((c) => c.id === selectedClassId) ?? null;
     setSelectedClass(cls);
     loadClassStructure(selectedClassId, cls?.level_id ?? null);
-  }, [selectedClassId, classes, user]);
+  }, [selectedClassId, classes, userId, loadClassStructure]);
 
   // ── Load saved scores when class or term changes ──────────────────────────
   useEffect(() => {
@@ -126,31 +156,6 @@ export default function ScoreInput() {
     );
   }, [selectedClassId, selectedTerm, selectedYear, students]);
 
-  async function loadClassStructure(classId: string, levelId: string | null) {
-    setSubjectsLoading(true);
-
-    const studentsQ = supabase.from('students').select('*').eq('class_id', classId).order('name');
-    if (!isAdmin) studentsQ.eq('teacher_id', user!.id);
-
-    const [studentsRes, subjectsRes] = await Promise.all([
-      studentsQ,
-      levelId
-        ? supabase.from('level_subjects').select('subject:subjects(*)').eq('level_id', levelId)
-        : Promise.resolve({ data: [] }),
-    ]);
-
-    const studentList: Student[] = studentsRes.data ?? [];
-    const subjectList: Subject[] = ((subjectsRes.data ?? []) as any[])
-      .map((ls) => ls.subject)
-      .filter(Boolean);
-
-    setStudents(studentList);
-    setSubjects(subjectList);
-    // Rows are initialised empty here; saved scores fill them via the next effect
-    setRows(studentList.map((s) => ({ studentId: s.id, studentName: s.name, scores: {} })));
-    setSavedScores({});
-    setSubjectsLoading(false);
-  }
 
   async function loadSavedScores(studentIds: string[], term: string, year: string) {
     if (studentIds.length === 0) return;

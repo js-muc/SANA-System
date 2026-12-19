@@ -65,7 +65,7 @@ export default function StudentProfile() {
       setLoading(false);
     }
     load();
-  }, [user, id]);
+  }, [user, id, isAdmin]);
 
   const risk = useMemo(() => (id ? analyzeStudent(id, scores) : null), [id, scores]);
 

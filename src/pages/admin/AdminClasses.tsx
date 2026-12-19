@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Plus,
   Trash2,
@@ -91,35 +91,41 @@ export default function AdminClasses() {
   const [assigningClassId, setAssigningClassId] = useState<string | null>(null);
   const [assigningTeacherId, setAssigningTeacherId] = useState('');
   const [savingAssignment, setSavingAssignment] = useState(false);
+  
+  const schoolId = profile?.school_id;
 
-  useEffect(() => {
-    if (profile?.school_id) load();
-  }, [profile?.school_id]);
-
-  async function load() {
-    const schoolId = profile!.school_id;
-    const [classesRes, levelsRes, teachersRes] = await Promise.all([
-      supabase
-        .from('classes')
-        .select('*, level:levels(*)')
-        .eq('school_id', schoolId!)
-        .order('name'),
-      supabase.from('levels').select('*').order('sort_order'),
-      supabase
-        .from('profiles')
-        .select('*')
-        .eq('role', 'teacher')
-        .eq('school_id', schoolId!)
-        .order('name'),
-    ]);
-    setClasses(classesRes.data ?? []);
-    const levelList = levelsRes.data ?? [];
-    console.log('LEVELS FROM DB:', levelList);
-    setLevels(levelList);
-    if (levelList.length > 0 && !newLevelId) setNewLevelId(levelList[0].id);
-    setTeachers(teachersRes.data ?? []);
-    setLoading(false);
+  const load = useCallback(async () => {
+   if (!schoolId) return;
+  const [classesRes, levelsRes, teachersRes] = await Promise.all([
+    supabase
+      .from('classes')
+      .select('*, level:levels(*)')
+      .eq('school_id', schoolId!)
+      .order('name'),
+    supabase.from('levels').select('*').order('sort_order'),
+    supabase
+      .from('profiles')
+      .select('*')
+      .eq('role', 'teacher')
+      .eq('school_id', schoolId!)
+      .order('name'),
+  ]);
+  setClasses(classesRes.data ?? []);
+  const levelList = levelsRes.data ?? [];
+  console.log('LEVELS FROM DB:', levelList);
+  setLevels(levelList);
+  if (levelList.length > 0) {
+    setNewLevelId((prev) => prev || levelList[0].id);
   }
+  setTeachers(teachersRes.data ?? []);
+  setLoading(false);
+}, [schoolId]);
+
+useEffect(() => {
+  if (profile?.school_id) load();
+}, [profile?.school_id, load]);
+
+  
 
   function toast(type: Flash['type'], msg: string) {
     setFlash({ type, msg });
