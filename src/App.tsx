@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import PendingApproval from './pages/PendingApproval';
 import Dashboard from './pages/Dashboard';
 import ScoreInput from './pages/ScoreInput';
@@ -60,7 +62,7 @@ export function SuperAdminRoute({ children }: { children: React.ReactNode }) {
 }
 
 function ProtectedRoutes() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, isPasswordRecovery } = useAuth();
 
   if (loading) {
     return (
@@ -71,6 +73,10 @@ function ProtectedRoutes() {
         </div>
       </div>
     );
+  }
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />;
   }
 
   if (!user) {
@@ -157,8 +163,9 @@ function ProtectedRoutes() {
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, isPasswordRecovery } = useAuth();
   if (loading) return null;
+  if (isPasswordRecovery) return <Navigate to="/reset-password" replace />;
   if (user) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
@@ -176,6 +183,15 @@ export default function App() {
               </PublicRoute>
             }
           />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicRoute>
+                <ForgotPassword />
+              </PublicRoute>
+            }
+          />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/*" element={<ProtectedRoutes />} />
         </Routes>
       </AuthProvider>

@@ -16,11 +16,15 @@ describe('Route Guards', () => {
       user: { id: '123' } as any,
       profile: null,
       loading: false,
+      isPasswordRecovery: false,
       session: null,
       school: null,
       signIn: vi.fn(),
       signUp: vi.fn(),
       signOut: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      updatePassword: vi.fn(),
+      clearPasswordRecovery: vi.fn(),
     });
 
     // Act: Render the SuperAdminRoute with a fake child
