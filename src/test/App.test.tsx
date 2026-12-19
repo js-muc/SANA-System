@@ -19,7 +19,6 @@ describe('Route Guards', () => {
       session: null,
       school: null,
       signIn: vi.fn(),
-      signUp: vi.fn(),
       signOut: vi.fn(),
       refreshProfile: vi.fn(),
     });
