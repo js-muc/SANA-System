@@ -38,6 +38,7 @@ jobs:
         version: 3.0.0
 
     - name: Check Database Migrations
+      if: github.event.pull_request.head.repo.full_name == github.repository
       run: |
         supabase db push --dry-run --remote="$SUPABASE_DB_URL" --yes
       env:
