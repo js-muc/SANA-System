@@ -21,6 +21,7 @@ describe('Route Guards', () => {
       signIn: vi.fn(),
       signUp: vi.fn(),
       signOut: vi.fn(),
+      refreshProfile: vi.fn(),
     });
 
     // Act: Render the SuperAdminRoute with a fake child

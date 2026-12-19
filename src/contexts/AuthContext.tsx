@@ -19,6 +19,7 @@ type AuthContextType = {
     role: 'teacher' | 'admin'
   ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -130,6 +131,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   }
 
+  async function refreshProfile() {
+    if (user) await loadProfile(user.id);
+  }
+
   async function signOut() {
     try {
       await supabase.auth.signOut({ scope: 'local' });
@@ -144,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, session, profile, school, loading, signIn, signUp, signOut }}
+      value={{ user, session, profile, school, loading, signIn, signUp, signOut, refreshProfile }}
     >
       {children}
     </AuthContext.Provider>
