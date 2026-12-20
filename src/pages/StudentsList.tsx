@@ -74,7 +74,7 @@ export default function StudentsList() {
       setLoading(false);
     }
     load();
-  }, [user, isAdmin]);
+  }, [user, isAdmin, schoolId]);
 
   const studentsWithRisk = useMemo(
     () => students.map((s) => ({ ...s, risk: analyzeStudent(s.id, scores) })),
