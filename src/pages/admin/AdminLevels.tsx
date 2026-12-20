@@ -127,15 +127,20 @@ export default function AdminLevels() {
       .map((id) => ({
         level_id: selectedLevelId,
         subject_id: id,
-        school_id: schoolId,
       }));
 
-    const ops: Promise<any>[] = [];
-    if (toDelete.length > 0) ops.push(supabase.from('level_subjects').delete().in('id', toDelete));
-    if (toInsert.length > 0) ops.push(supabase.from('level_subjects').insert(toInsert));
+    const ops: Promise<{ data: unknown; error: { message: string } | null }>[] = [];
+    if (toDelete.length > 0) {
+      ops.push(Promise.resolve(supabase.from('level_subjects').delete().in('id', toDelete)));
+    }
+    if (toInsert.length > 0) {
+      ops.push(Promise.resolve(supabase.from('level_subjects').insert(toInsert)));
+    }
 
     const results = await Promise.all(ops);
     const err = results.find((r) => r.error)?.error;
+
+
 
     if (err) {
       setError(err.message);
@@ -247,11 +252,10 @@ export default function AdminLevels() {
                     <button
                       key={level.id}
                       onClick={() => selectLevel(level.id)}
-                      className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition group ${
-                        selectedLevelId === level.id
-                          ? `${meta.bg} border-l-4 ${meta.border.replace('border-', 'border-l-')}`
-                          : 'hover:bg-slate-50'
-                      }`}
+                      className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition group ${selectedLevelId === level.id
+                        ? `${meta.bg} border-l-4 ${meta.border.replace('border-', 'border-l-')}`
+                        : 'hover:bg-slate-50'
+                        }`}
                     >
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${meta.bg}`}
@@ -324,16 +328,14 @@ export default function AdminLevels() {
                       return (
                         <label
                           key={sub.id}
-                          className={`flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all select-none ${
-                            checked
-                              ? 'bg-blue-50 border-blue-300 shadow-sm'
-                              : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-white'
-                          }`}
+                          className={`flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all select-none ${checked
+                            ? 'bg-blue-50 border-blue-300 shadow-sm'
+                            : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-white'
+                            }`}
                         >
                           <div
-                            className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all ${
-                              checked ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'
-                            }`}
+                            className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all ${checked ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'
+                              }`}
                           >
                             {checked && <CheckCircle className="w-3 h-3 text-white" />}
                           </div>
@@ -387,11 +389,10 @@ export default function AdminLevels() {
               <button
                 key={level.id}
                 onClick={() => selectLevel(level.id)}
-                className={`text-left p-4 rounded-xl border transition-all ${
-                  selectedLevelId === level.id
-                    ? 'border-blue-300 bg-blue-50 shadow-sm'
-                    : 'border-slate-100 bg-white hover:border-slate-200 shadow-sm'
-                }`}
+                className={`text-left p-4 rounded-xl border transition-all ${selectedLevelId === level.id
+                  ? 'border-blue-300 bg-blue-50 shadow-sm'
+                  : 'border-slate-100 bg-white hover:border-slate-200 shadow-sm'
+                  }`}
               >
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide truncate mb-1">
                   {displayName}
@@ -434,9 +435,8 @@ function LevelCard({
   return (
     <button
       onClick={onClick}
-      className={`w-full flex items-center gap-4 p-4 rounded-2xl border text-left transition-all shadow-sm ${
-        selected ? `${bgClass} ${borderClass}` : 'bg-white border-slate-100 hover:border-slate-200'
-      }`}
+      className={`w-full flex items-center gap-4 p-4 rounded-2xl border text-left transition-all shadow-sm ${selected ? `${bgClass} ${borderClass}` : 'bg-white border-slate-100 hover:border-slate-200'
+        }`}
     >
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${bgClass}`}>
         <Icon className={`w-5 h-5 ${colorClass}`} />
