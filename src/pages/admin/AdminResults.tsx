@@ -438,7 +438,7 @@ export default function AdminResults() {
               />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#94a3b8' }} />
               <Tooltip
-                formatter={(val: number) => [`${val}%`, 'Average']}
+                formatter={(val) => [`${val}%`, 'Average']}
                 contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }}
               />
               <Bar dataKey="average" radius={[6, 6, 0, 0]}>

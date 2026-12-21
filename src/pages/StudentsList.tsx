@@ -47,29 +47,30 @@ export default function StudentsList() {
         scoresQ.eq('teacher_id', user!.id);
       }
 
-      const ops: Promise<any>[] = [studentsQ, scoresQ];
+      const [studentsRes, scoresRes, teachersRes, classesRes] = await Promise.all([
+        studentsQ,
+        scoresQ,
+        isAdmin
+          ? supabase
+              .from('profiles')
+              .select('*')
+              .eq('role', 'teacher')
+              .eq('school_id', schoolId!)
+              .order('name')
+          : null,
+        isAdmin
+          ? supabase
+              .from('classes')
+              .select('*, level:levels(*)')
+              .eq('school_id', schoolId!)
+              .order('name')
+          : null,
+      ]);
+      setStudents(studentsRes.data ?? []);
+      setScores(scoresRes.data ?? []);
       if (isAdmin) {
-        ops.push(
-          supabase
-            .from('profiles')
-            .select('*')
-            .eq('role', 'teacher')
-            .eq('school_id', schoolId!)
-            .order('name'),
-          supabase
-            .from('classes')
-            .select('*, level:levels(*)')
-            .eq('school_id', schoolId!)
-            .order('name')
-        );
-      }
-
-      const results = await Promise.all(ops);
-      setStudents(results[0].data ?? []);
-      setScores(results[1].data ?? []);
-      if (isAdmin) {
-        setTeachers(results[2].data ?? []);
-        setClasses(results[3].data ?? []);
+        setTeachers(teachersRes?.data ?? []);
+        setClasses(classesRes?.data ?? []);
       }
       setLoading(false);
     }
