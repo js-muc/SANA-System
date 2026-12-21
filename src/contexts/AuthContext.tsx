@@ -7,6 +7,7 @@ import {
   announceSignOut,
   clearLastActivity,
   isIdleExpired,
+  saveLastActivity,
   SIGNED_OUT_KEY,
   type SignOutReason,
 } from '../lib/idleTimeout';
@@ -184,6 +185,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [endSession, showSignedOut]);
 
   async function signIn(email: string, password: string): Promise<{ error: string | null }> {
+    // Set before signing in: the timer starts as soon as Supabase reports the new session.
+    saveLastActivity(Date.now());
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
     return { error: null };
@@ -197,6 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     schoolId: string,
     role: 'teacher' | 'admin'
   ): Promise<{ error: string | null }> {
+    saveLastActivity(Date.now());
     const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) return { error: error.message };
     if (data.user) {

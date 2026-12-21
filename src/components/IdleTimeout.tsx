@@ -3,10 +3,10 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   ACTIVITY_SAVE_INTERVAL_MS,
   IDLE_TIMEOUT_MS,
-  IDLE_WARNING_MS,
   LAST_ACTIVITY_KEY,
   readLastActivity,
   saveLastActivity,
+  warningTime,
 } from '../lib/idleTimeout';
 
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel', 'scroll'];
@@ -34,7 +34,7 @@ export default function IdleTimeout() {
     if (saved === null || (latest > saved && Date.now() - saved >= ACTIVITY_SAVE_INTERVAL_MS)) {
       saveLastActivity(latest);
     }
-    setSecondsLeft(remaining <= IDLE_WARNING_MS ? Math.ceil(remaining / 1000) : null);
+    setSecondsLeft(remaining <= warningTime(IDLE_TIMEOUT_MS) ? Math.ceil(remaining / 1000) : null);
   }, [signOutIdle]);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function IdleTimeout() {
     function handleActivity() {
       const latest = Math.max(lastActivity.current, readLastActivity() ?? 0);
       // Once the warning is due, only its button counts, so a bumped desk can't dismiss it.
-      if (Date.now() - latest < IDLE_TIMEOUT_MS - IDLE_WARNING_MS) {
+      if (Date.now() - latest < IDLE_TIMEOUT_MS - warningTime(IDLE_TIMEOUT_MS)) {
         lastActivity.current = Date.now();
       }
       check();
@@ -68,6 +68,7 @@ export default function IdleTimeout() {
     };
   }, [userId, check]);
 
+  // Starts a full timeout again, in every tab. Too late if the time already ran out, e.g. during sleep.
   function staySignedIn() {
     const latest = Math.max(lastActivity.current, readLastActivity() ?? 0);
     if (Date.now() - latest < IDLE_TIMEOUT_MS) {

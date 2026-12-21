@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
+import IdleTimeout from '../components/IdleTimeout';
+import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import {
   IDLE_SIGN_OUT_MESSAGE,
   IDLE_TIMEOUT_MS,
@@ -10,6 +12,19 @@ import {
 
 type Session = { user: { id: string } } | null;
 type Listener = (event: string, session: Session) => void;
+
+// Lets a test try another timeout. Only the timer reads these; the app-load check keeps the real one.
+const timeout = vi.hoisted(() => ({ ms: 0 }));
+vi.mock('../lib/idleTimeout', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../lib/idleTimeout')>();
+  timeout.ms = real.IDLE_TIMEOUT_MS;
+  return {
+    ...real,
+    get IDLE_TIMEOUT_MS() {
+      return timeout.ms;
+    },
+  };
+});
 
 // A small stand-in for Supabase that keeps a session and notifies listeners, like the real one.
 const fake = vi.hoisted(() => ({
@@ -28,6 +43,11 @@ vi.mock('../lib/supabase', () => ({
       onAuthStateChange: (listener: Listener) => {
         fake.listeners.add(listener);
         return { data: { subscription: { unsubscribe: () => fake.listeners.delete(listener) } } };
+      },
+      signInWithPassword: async () => {
+        fake.session = { user: { id: 'u2' } };
+        fake.listeners.forEach((listener) => listener('SIGNED_IN', fake.session));
+        return { error: null };
       },
       signOut: fake.signOut,
     },
@@ -81,6 +101,7 @@ beforeEach(() => {
   fake.session = { user: { id: 'u1' } };
   fake.listeners.clear();
   fake.mustChangePassword = false;
+  timeout.ms = 30 * MINUTE;
   fake.signOut.mockImplementation(async () => {
     fake.session = null;
     fake.listeners.forEach((listener) => listener('SIGNED_OUT', null));
@@ -110,6 +131,10 @@ afterEach(() => {
 });
 
 describe('being idle', () => {
+  it('uses a 30-minute timeout', () => {
+    expect(IDLE_TIMEOUT_MS).toBe(30 * MINUTE);
+  });
+
   it('signs out after 30 minutes and says why', async () => {
     await openApp();
     await wait(30 * MINUTE - 1000);
@@ -164,6 +189,37 @@ describe('being idle', () => {
     await wait(2 * IDLE_TIMEOUT_MS);
     expect(fake.signOut).not.toHaveBeenCalled();
     expect(screen.queryByText(IDLE_SIGN_OUT_MESSAGE)).not.toBeInTheDocument();
+  });
+});
+
+describe('a 1-minute timeout', () => {
+  beforeEach(() => {
+    timeout.ms = MINUTE;
+  });
+
+  it('warns at 30 seconds, not at sign-in', async () => {
+    await openApp();
+    expect(warning()).not.toBeInTheDocument();
+    await wait(29_000);
+    expect(warning()).not.toBeInTheDocument();
+
+    await wait(1000);
+    expect(warning()).toHaveTextContent('0:30');
+    await wait(30_000);
+    expectLoginPage();
+  });
+
+  it('lets "Stay signed in" close the warning for another 30 seconds', async () => {
+    await openApp();
+    await wait(40_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+    expect(warning()).not.toBeInTheDocument();
+
+    await wait(29_000);
+    expect(warning()).not.toBeInTheDocument();
+    await wait(1000);
+    expect(warning()).toHaveTextContent('0:30');
+    expectSignedIn();
   });
 });
 
@@ -247,6 +303,36 @@ describe('opening the app', () => {
     await openApp();
     await wait(5000);
     expectSignedIn();
+  });
+});
+
+describe('signing in', () => {
+  /** Only the parts that sign in, so the login page's redirects stay out of the way. */
+  function SignInButton() {
+    const { user, signIn } = useAuth();
+    return user ? (
+      <input aria-label="App content" />
+    ) : (
+      <button onClick={() => signIn('next@school.ke', 'secret-pass')}>Sign in</button>
+    );
+  }
+
+  it('resets an old last-activity time instead of signing straight back out', async () => {
+    fake.session = null;
+    render(
+      <AuthProvider>
+        <SignInButton />
+        <IdleTimeout />
+      </AuthProvider>
+    );
+    await wait(0);
+    // Left behind, e.g. by another tab, after this one loaded.
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(START - 2 * IDLE_TIMEOUT_MS));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await wait(5000);
+    expectSignedIn();
+    expect(savedActivity()).toBe(START);
   });
 });
 
