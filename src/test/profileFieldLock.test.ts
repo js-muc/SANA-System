@@ -51,19 +51,25 @@ const NEW_USER = id(9);
 let db: PGlite;
 
 /** Runs one statement the way the Supabase API would for this caller. */
-async function runAs(role: 'authenticated' | 'service_role', sub: string | null, sql: string) {
+async function queryAs(
+  role: 'anon' | 'authenticated' | 'service_role',
+  sub: string | null,
+  sql: string
+) {
   const claims = JSON.stringify({ role, ...(sub && { sub }) });
   await db.exec(`savepoint call; set role ${role}; set request.jwt.claims = '${claims}';`);
   try {
-    const { affectedRows } = await db.query(sql);
+    const result = await db.query(sql);
     await db.exec(`reset role; set request.jwt.claims = '';`);
-    return affectedRows;
+    return result;
   } catch (error) {
     // Also restores the role and claims.
     await db.exec('rollback to savepoint call');
     throw error;
   }
 }
+
+const runAs = async (...args: Parameters<typeof queryAs>) => (await queryAs(...args)).affectedRows;
 
 const update = (caller: string, target: string, set: string) =>
   runAs('authenticated', caller, `update profiles set ${set} where id = '${target}'`);
@@ -205,7 +211,7 @@ describe('trusted callers', () => {
   });
 });
 
-describe('sign-up', () => {
+describe('public sign-up', () => {
   const signUp = (role: string, approval: string, school: string | null, userId = NEW_USER) =>
     runAs(
       'authenticated',
@@ -217,28 +223,50 @@ describe('sign-up', () => {
   it.each([
     ['teacher', 'approved'],
     ['admin', 'pending'],
-  ])('lets someone join a school as %s (%s)', async (role, approval) => {
-    expect(await signUp(role, approval, SCHOOL_A)).toBe(1);
-    expect(await profile(NEW_USER)).toMatchObject({ role, approval_status: approval });
+  ])('is closed: a new login cannot add itself as %s (%s)', async (role, approval) => {
+    await expect(signUp(role, approval, SCHOOL_A)).rejects.toThrow(/row-level security/);
   });
 
-  it.each([
-    ['as super_admin', 'super_admin', 'approved', SCHOOL_A],
-    ['as a pending super_admin', 'super_admin', 'pending', SCHOOL_A],
-    ['as an already approved admin', 'admin', 'approved', SCHOOL_A],
-    ['with an unknown role', 'owner', 'approved', SCHOOL_A],
-    ['without a school', 'teacher', 'approved', null],
-    ['with a school that does not exist', 'teacher', 'approved', id(0)],
-  ])('is refused %s', async (_label, role, approval, school) => {
-    await expect(signUp(role, approval, school)).rejects.toMatchObject({ code: '42501' });
-    expect(await profile(NEW_USER)).toBeUndefined();
+  it('no longer shows the school list to signed-out visitors', async () => {
+    const sql = 'select id from schools';
+    expect((await queryAs('anon', null, sql)).rows).toHaveLength(0);
+    expect((await queryAs('authenticated', TEACHER, sql)).rows).not.toHaveLength(0);
   });
 
-  it('cannot create a profile for someone else', async () => {
-    const other = id(0);
-    await db.query('insert into auth.users (id) values ($1)', [other]);
-    await expect(signUp('teacher', 'approved', SCHOOL_A, other)).rejects.toMatchObject({
-      code: '42501',
+  // Opens RLS up so that the insert trigger alone has to hold the line.
+  describe('if RLS allowed it again', () => {
+    beforeEach(() =>
+      db
+        .exec('create policy test_open on profiles for insert to authenticated with check (true)')
+        .then(() => undefined)
+    );
+
+    it.each([
+      ['teacher', 'approved'],
+      ['admin', 'pending'],
+    ])('lets someone join a school as %s (%s)', async (role, approval) => {
+      expect(await signUp(role, approval, SCHOOL_A)).toBe(1);
+      expect(await profile(NEW_USER)).toMatchObject({ role, approval_status: approval });
+    });
+
+    it.each([
+      ['as super_admin', 'super_admin', 'approved', SCHOOL_A],
+      ['as a pending super_admin', 'super_admin', 'pending', SCHOOL_A],
+      ['as an already approved admin', 'admin', 'approved', SCHOOL_A],
+      ['with an unknown role', 'owner', 'approved', SCHOOL_A],
+      ['without a school', 'teacher', 'approved', null],
+      ['with a school that does not exist', 'teacher', 'approved', id(0)],
+    ])('is refused %s', async (_label, role, approval, school) => {
+      await expect(signUp(role, approval, school)).rejects.toMatchObject({ code: '42501' });
+      expect(await profile(NEW_USER)).toBeUndefined();
+    });
+
+    it('cannot create a profile for someone else', async () => {
+      const other = id(0);
+      await db.query('insert into auth.users (id) values ($1)', [other]);
+      await expect(signUp('teacher', 'approved', SCHOOL_A, other)).rejects.toMatchObject({
+        code: '42501',
+      });
     });
   });
 

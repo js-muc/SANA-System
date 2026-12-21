@@ -19,13 +19,6 @@ type AuthContextType = {
   school: School | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (
-    email: string,
-    password: string,
-    name: string,
-    schoolId: string,
-    role: 'teacher' | 'admin'
-  ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   signOutIdle: () => Promise<void>;
   /** True after an automatic sign-out, until someone signs in again. */
@@ -192,30 +185,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   }
 
-  // Teachers are approved immediately. Admins start as 'pending' until super_admin approves.
-  async function signUp(
-    email: string,
-    password: string,
-    name: string,
-    schoolId: string,
-    role: 'teacher' | 'admin'
-  ): Promise<{ error: string | null }> {
-    saveLastActivity(Date.now());
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return { error: error.message };
-    if (data.user) {
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: data.user.id,
-        name,
-        role,
-        approval_status: role === 'admin' ? 'pending' : 'approved',
-        school_id: schoolId,
-      });
-      if (profileError) return { error: profileError.message };
-    }
-    return { error: null };
-  }
-
   async function refreshProfile() {
     if (user) await loadProfile(user.id);
   }
@@ -229,7 +198,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         school,
         loading,
         signIn,
-        signUp,
         signOut,
         signOutIdle,
         idleSignedOut,
