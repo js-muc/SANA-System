@@ -43,7 +43,7 @@ describe('PublicRoute', () => {
     session: null,
     school: null,
     signIn: vi.fn(),
-    signUp: vi.fn(),
+    refreshProfile: vi.fn(),
     signOut: vi.fn(),
   };
 
