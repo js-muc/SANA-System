@@ -47,6 +47,8 @@ describe('PublicRoute', () => {
     signIn: vi.fn(),
     refreshProfile: vi.fn(),
     signOut: vi.fn(),
+    signOutIdle: vi.fn(),
+    idleSignedOut: false,
   };
 
   it('renders login (no redirect loop) when user exists but profile has not loaded', () => {
