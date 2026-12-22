@@ -42,8 +42,9 @@ export interface OpenAICommentPayload {
   }>;
 }
 
+// Exported, though not called yet, so it is kept until the OpenAI integration is switched on.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-async function generateAIComment(_payload: OpenAICommentPayload): Promise<string | null> {
+export async function generateAIComment(_payload: OpenAICommentPayload): Promise<string | null> {
   // FUTURE OpenAI integration — uncomment and configure when API key is available:
   //
   // const apiKey = import.meta.env.VITE_OPENAI_API_KEY;

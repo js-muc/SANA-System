@@ -846,9 +846,9 @@ export default function ScoreInput() {
 
               <button
                 onClick={async () => {
-                  const { id, name } = deleteStudentTarget;
+                  const { id } = deleteStudentTarget;
                   setDeleteStudentTarget(null);
-                  await handleDeleteStudent(id, name);
+                  await handleDeleteStudent(id);
                 }}
                 className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
               >

@@ -20,6 +20,10 @@ import { createAccount } from '../../lib/accounts';
 import type { CreatedAccount } from '../../lib/accounts';
 import AccountCreatedNotice from '../../components/AccountCreatedNotice';
 
+// Only the columns this page loads.
+type StudentSummary = Pick<Student, 'id' | 'name' | 'teacher_id' | 'class_id'>;
+type ScoreSummary = Pick<Score, 'id' | 'score' | 'teacher_id' | 'term' | 'created_at'>;
+
 type TeacherStats = Profile & {
   assignedClass: Class | null;
   studentCount: number;
@@ -40,8 +44,8 @@ export default function AdminTeachers() {
   const schoolId = profile?.school_id;
 
   const [teachers, setTeachers] = useState<Profile[]>([]);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [scores, setScores] = useState<Score[]>([]);
+  const [students, setStudents] = useState<StudentSummary[]>([]);
+  const [scores, setScores] = useState<ScoreSummary[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
