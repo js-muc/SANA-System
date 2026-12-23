@@ -29,6 +29,7 @@ import { supabase } from '../lib/supabase';
 import type { Student, Score, Profile } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { analyzeStudent, getRiskColor } from '../lib/riskEngine';
+import { scorePercent } from '../lib/marks';
 import type { StudentRisk } from '../lib/riskEngine';
 
 type StudentWithRisk = Student & {
@@ -159,7 +160,7 @@ export default function Dashboard() {
       // Safe cast for joined subject data
       const name = (s as unknown as { subject?: { name: string } }).subject?.name ?? 'Unknown';
       if (!map.has(name)) map.set(name, { name, total: 0, count: 0 });
-      map.get(name)!.total += s.score;
+      map.get(name)!.total += scorePercent(s);
       map.get(name)!.count += 1;
     }
     return Array.from(map.values()).map((v) => ({
@@ -174,7 +175,7 @@ export default function Dashboard() {
       const d = new Date(s.created_at);
       const key = `${d.getMonth() + 1}/${d.getDate()}`;
       if (!byDate.has(key)) byDate.set(key, []);
-      byDate.get(key)!.push(s.score);
+      byDate.get(key)!.push(scorePercent(s));
     }
     return Array.from(byDate.entries())
       .slice(-8)

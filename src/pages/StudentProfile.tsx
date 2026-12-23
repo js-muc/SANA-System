@@ -26,6 +26,7 @@ import { supabase } from '../lib/supabase';
 import type { Student, Score } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { analyzeStudent, getRiskColor, getCBCColor } from '../lib/riskEngine';
+import { formatMark } from '../lib/marks';
 import type { SubjectPerformance } from '../lib/riskEngine';
 
 const RISK_LABELS = { safe: 'Safe', 'at-risk': 'At Risk', critical: 'Critical' };
@@ -310,7 +311,7 @@ export default function StudentProfile() {
                       <td className="px-5 py-3 text-slate-900">
                         {(s as any).subject?.name ?? '—'}
                       </td>
-                      <td className="px-5 py-3 font-semibold text-slate-900">{s.score}%</td>
+                      <td className="px-5 py-3 font-semibold text-slate-900">{formatMark(s)}</td>
                       <td className="px-5 py-3">
                         {sp && (
                           <span
