@@ -15,6 +15,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import type { Profile, Student, Score, Class } from '../../lib/supabase';
 import { getCBCLevel, getCBCColor, getCBCSubLevel } from '../../lib/riskEngine';
+import { scorePercent } from '../../lib/marks';
 import { useAuth } from '../../contexts/AuthContext';
 import { createAccount } from '../../lib/accounts';
 import type { CreatedAccount } from '../../lib/accounts';
@@ -22,7 +23,10 @@ import AccountCreatedNotice from '../../components/AccountCreatedNotice';
 
 // Only the columns this page loads.
 type StudentSummary = Pick<Student, 'id' | 'name' | 'teacher_id' | 'class_id'>;
-type ScoreSummary = Pick<Score, 'id' | 'score' | 'teacher_id' | 'term' | 'created_at'>;
+type ScoreSummary = Pick<
+  Score,
+  'id' | 'score' | 'max_score' | 'teacher_id' | 'term' | 'created_at'
+>;
 
 type TeacherStats = Profile & {
   assignedClass: Class | null;
@@ -73,7 +77,7 @@ export default function AdminTeachers() {
           .eq('school_id', schoolId!),
         supabase
           .from('scores')
-          .select('id, score, teacher_id, term, created_at')
+          .select('id, score, max_score, teacher_id, term, created_at')
           .eq('school_id', schoolId!),
         supabase
           .from('classes')
@@ -120,7 +124,9 @@ export default function AdminTeachers() {
 
       const avgScore =
         tScores.length > 0
-          ? Math.round((tScores.reduce((sum, s) => sum + s.score, 0) / tScores.length) * 10) / 10
+          ? Math.round(
+              (tScores.reduce((sum, s) => sum + scorePercent(s), 0) / tScores.length) * 10
+            ) / 10
           : 0;
 
       // Simple trend: compare Term 1 vs Term 2 avg if both exist
@@ -128,8 +134,8 @@ export default function AdminTeachers() {
       const term2 = tScores.filter((s) => s.term === 'Term 2');
       let trend: 'up' | 'down' | 'stable' = 'stable';
       if (term1.length > 0 && term2.length > 0) {
-        const avg1 = term1.reduce((a, b) => a + b.score, 0) / term1.length;
-        const avg2 = term2.reduce((a, b) => a + b.score, 0) / term2.length;
+        const avg1 = term1.reduce((a, b) => a + scorePercent(b), 0) / term1.length;
+        const avg2 = term2.reduce((a, b) => a + scorePercent(b), 0) / term2.length;
         if (avg2 - avg1 > 2) trend = 'up';
         else if (avg1 - avg2 > 2) trend = 'down';
       }
@@ -153,7 +159,7 @@ export default function AdminTeachers() {
   const totalStudents = students.length;
   const schoolAvg =
     scores.length > 0
-      ? Math.round((scores.reduce((sum, s) => sum + s.score, 0) / scores.length) * 10) / 10
+      ? Math.round((scores.reduce((sum, s) => sum + scorePercent(s), 0) / scores.length) * 10) / 10
       : 0;
   const assignedCount = teacherStats.filter((t) => !!t.assignedClass).length;
 
