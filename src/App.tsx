@@ -171,6 +171,9 @@ export function PublicRoute({ children }: { children: React.ReactNode }) {
   const { user, profile, loading, isPasswordRecovery } = useAuth();
   if (loading) return null;
   if (isPasswordRecovery) return <Navigate to="/reset-password" replace />;
+  // Only bounce to the app once the profile has loaded. ProtectedRoutes
+  // sends a user without a profile back to /login, so redirecting on
+  // `user` alone loops /login -> / -> /login (Maximum update depth).
   if (user && profile) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
