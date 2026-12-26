@@ -32,6 +32,10 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// Read as the app loads, because Supabase removes the token from the address bar.
+const urlParams = new URLSearchParams(window.location.hash.slice(1));
+const recoveryToken = urlParams.get('type') === 'recovery' ? urlParams.get('access_token') : null;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -118,8 +122,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } = await supabase.auth.getSession();
       if (cancelled) return;
 
+      // A reset link starts a new session, so an old activity time must not end it.
+      const fromResetLink = session !== null && session.access_token === recoveryToken;
+      if (fromResetLink) saveLastActivity(Date.now());
+
       // Left idle too long, e.g. the tab was closed: sign out before loading any data.
-      if (session && expired) {
+      if (session && expired && !fromResetLink) {
         // Not awaited, so a slow network can't hold up the login page.
         void endSession('idle');
         subscribe();
