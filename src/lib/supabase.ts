@@ -73,7 +73,10 @@ export type Score = {
   id: string;
   student_id: string;
   subject_id: string;
+  /** The raw mark, from 0 to max_score. */
   score: number;
+  /** The mark the score is out of (default 100). */
+  max_score: number;
   term: string;
   year: string;
   assessment: string;

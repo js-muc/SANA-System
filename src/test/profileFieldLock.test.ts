@@ -281,3 +281,62 @@ describe('public sign-up', () => {
     expect(await profile(id(0))).toBeUndefined();
   });
 });
+
+describe('scores out-of mark', () => {
+  const STUDENT = id(0);
+  const SUBJECT = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+  beforeEach(async () => {
+    await db.query(`insert into subjects (id, name, school_id) values ($1, 'CRE test', $2)`, [
+      SUBJECT,
+      SCHOOL_A,
+    ]);
+    await db.query(
+      `insert into students (id, name, teacher_id, school_id) values ($1, 'Learner', $2, $3)`,
+      [STUDENT, TEACHER, SCHOOL_A]
+    );
+  });
+
+  const insertScore = (score: number, maxScore?: number) =>
+    runAs(
+      'authenticated',
+      ADMIN,
+      `insert into scores (student_id, subject_id, score, term, year, teacher_id, school_id
+         ${maxScore === undefined ? '' : ', max_score'})
+       values ('${STUDENT}', '${SUBJECT}', ${score}, 'Term 1', '2026', '${TEACHER}', '${SCHOOL_A}'
+         ${maxScore === undefined ? '' : `, ${maxScore}`})`
+    );
+
+  it('defaults to out of 100, as before', async () => {
+    expect(await insertScore(100)).toBe(1);
+    const { rows } = await db.query<{ max_score: string }>('select max_score from scores');
+    expect(Number(rows[0].max_score)).toBe(100);
+    await db.exec('delete from scores');
+    await expect(insertScore(101)).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('accepts raw marks from 0 up to the out-of mark', async () => {
+    expect(await insertScore(0, 30)).toBe(1);
+    await db.exec('delete from scores');
+    expect(await insertScore(30, 30)).toBe(1);
+  });
+
+  it('accepts marks above 100 when the out-of mark allows it', async () => {
+    expect(await insertScore(150, 200)).toBe(1);
+  });
+
+  it.each([
+    ['above the out-of mark', 31, 30],
+    ['below 0', -1, 30],
+    ['out of 0', 0, 0],
+  ])('rejects a score %s', async (_label, score, max) => {
+    await expect(insertScore(score, max)).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('rejects lowering the out-of mark below a saved score', async () => {
+    await insertScore(25, 30);
+    await expect(
+      runAs('authenticated', ADMIN, 'update scores set max_score = 20')
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+});

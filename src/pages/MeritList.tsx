@@ -16,7 +16,8 @@ import { supabase } from '../lib/supabase';
 import type { Class, Subject, Student } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { getSubLevelInfo, getSubLevelColor } from '../lib/riskEngine';
-import { buildMeritRows, escapeHtml, type MeritRow } from '../lib/meritList';
+import { buildMeritRows, escapeHtml, sharedMaxScore, type MeritRow } from '../lib/meritList';
+import type { Mark } from '../lib/marks';
 import { TERMS, CURRENT_YEAR, yearOptions } from '../lib/terms';
 import html2pdf from 'html2pdf.js';
 
@@ -57,6 +58,8 @@ export default function MeritList() {
   const [selectedTerm, setSelectedTerm] = useState('Term 1');
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  // subjectId → the out-of mark shared by the subject's marks, or null to show percentages.
+  const [subjectMaxes, setSubjectMaxes] = useState<Record<string, number | null>>({});
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<MeritRow[]>([]);
   const [showPrintTip, setShowPrintTip] = useState(false);
@@ -133,33 +136,30 @@ export default function MeritList() {
 
     const { data: scoresData } = await supabase
       .from('scores')
-      .select('student_id, subject_id, score')
+      .select('student_id, subject_id, score, max_score')
       .in(
         'student_id',
         studentList.map((s) => s.id)
       )
       .eq('term', selectedTerm)
       .eq('year', selectedYear)
-      .returns<{ student_id: string; subject_id: string; score: number }[]>();
+      .returns<{ student_id: string; subject_id: string; score: number; max_score: number }[]>();
     if (isStale()) return;
 
-    // A term can hold several assessments; a subject's score is their average.
-    const sums: Record<string, Record<string, { total: number; count: number }>> = {};
+    // A term can hold several assessments; buildMeritRows averages their percentages.
+    const markMap: Record<string, Record<string, Mark[]>> = {};
     for (const sc of scoresData ?? []) {
-      const cell = ((sums[sc.student_id] ??= {})[sc.subject_id] ??= { total: 0, count: 0 });
-      cell.total += Number(sc.score);
-      cell.count += 1;
-    }
-    const scoreMap: Record<string, Record<string, number>> = {};
-    for (const [studentId, bySubject] of Object.entries(sums)) {
-      scoreMap[studentId] = {};
-      for (const [subjectId, { total, count }] of Object.entries(bySubject)) {
-        scoreMap[studentId][subjectId] = Math.round((total / count) * 10) / 10;
-      }
+      ((markMap[sc.student_id] ??= {})[sc.subject_id] ??= []).push({
+        score: Number(sc.score),
+        max: Number(sc.max_score),
+      });
     }
 
     setSubjects(subjectList);
-    setRows(buildMeritRows(studentList, subjectList, scoreMap));
+    setSubjectMaxes(
+      Object.fromEntries(subjectList.map((sub) => [sub.id, sharedMaxScore(sub.id, markMap)]))
+    );
+    setRows(buildMeritRows(studentList, subjectList, markMap));
     setLoading(false);
   }, [selectedClassId, selectedTerm, selectedYear, classes, user, isAdmin]);
 
@@ -175,7 +175,7 @@ export default function MeritList() {
     const avgs: Record<string, number> = {};
     for (const sub of subjects) {
       const vals = rankedRows
-        .map((r) => r.scores[sub.id])
+        .map((r) => r.percents[sub.id])
         .filter((v): v is number => v !== undefined);
       avgs[sub.id] =
         vals.length > 0 ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : 0;
@@ -190,6 +190,18 @@ export default function MeritList() {
     );
   }, [rankedRows]);
 
+  /** Raw marks when the subject has one out-of mark, otherwise percentages. */
+  const markText = (row: MeritRow, subjectId: string): string | undefined => {
+    if (row.percents[subjectId] === undefined) return undefined;
+    return subjectMaxes[subjectId] != null
+      ? String(row.marks[subjectId])
+      : `${row.percents[subjectId]}%`;
+  };
+  const markHeader = (subjectId: string) => {
+    const max = subjectMaxes[subjectId];
+    return max != null ? `/${max}` : 'Score';
+  };
+
   // ── Print ──────────────────────────────────────────────────────────────────
 
   function buildMeritListHTML(): string {
@@ -201,14 +213,17 @@ export default function MeritList() {
       .join('');
 
     const subSubHeaders = subjects
-      .map(() => `<th class="score-sub-header">Score</th><th class="score-sub-header">Sub</th>`)
+      .map(
+        (sub) =>
+          `<th class="score-sub-header">${markHeader(sub.id)}</th><th class="score-sub-header">Sub</th>`
+      )
       .join('');
 
     const dataRows = rows
       .map((row) => {
         const subjectCells = subjects
           .map((sub) => {
-            const score = row.scores[sub.id];
+            const score = markText(row, sub.id);
             const sl = row.subLevels[sub.id] ?? '';
             return score !== undefined
               ? `<td class="score-cell">${score}</td><td class="sub-cell">${sl}</td>`
@@ -520,7 +535,7 @@ ${rows.some((r) => r.incomplete) ? '<div class="footer-note">* Some learning are
                     {subjects.map((sub) => (
                       <React.Fragment key={sub.id}>
                         <th className="px-2 py-1.5 text-center text-[9px] font-medium border-r border-slate-600">
-                          Score
+                          {markHeader(sub.id)}
                         </th>
                         <th className="px-2 py-1.5 text-center text-[9px] font-medium border-r border-slate-600">
                           Sub
@@ -573,7 +588,7 @@ ${rows.some((r) => r.incomplete) ? '<div class="footer-note">* Some learning are
                           )}
                         </td>
                         {subjects.map((sub) => {
-                          const score = row.scores[sub.id];
+                          const score = markText(row, sub.id);
                           const sl = row.subLevels[sub.id];
                           return (
                             <React.Fragment key={sub.id}>

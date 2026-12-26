@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import IdleTimeout from './components/IdleTimeout';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import PendingApproval from './pages/PendingApproval';
 import SetPassword from './pages/SetPassword';
 import Dashboard from './pages/Dashboard';
@@ -62,7 +64,7 @@ export function SuperAdminRoute({ children }: { children: React.ReactNode }) {
 }
 
 export function ProtectedRoutes() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, isPasswordRecovery } = useAuth();
 
   if (loading) {
     return (
@@ -73,6 +75,10 @@ export function ProtectedRoutes() {
         </div>
       </div>
     );
+  }
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />;
   }
 
   if (!user) {
@@ -163,8 +169,9 @@ export function ProtectedRoutes() {
 }
 
 export function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, isPasswordRecovery } = useAuth();
   if (loading) return null;
+  if (isPasswordRecovery) return <Navigate to="/reset-password" replace />;
   // Only bounce to the app once the profile has loaded. ProtectedRoutes
   // sends a user without a profile back to /login, so redirecting on
   // `user` alone loops /login -> / -> /login (Maximum update depth).
@@ -185,6 +192,15 @@ export default function App() {
               </PublicRoute>
             }
           />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicRoute>
+                <ForgotPassword />
+              </PublicRoute>
+            }
+          />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/*" element={<ProtectedRoutes />} />
         </Routes>
         <IdleTimeout />

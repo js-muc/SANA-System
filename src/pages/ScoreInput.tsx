@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle,
   Plus,
@@ -19,6 +19,8 @@ import { supabase } from '../lib/supabase';
 import type { Student, Subject, Class } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { TERMS, CURRENT_YEAR, DEFAULT_ASSESSMENT, yearOptions } from '../lib/terms';
+import { DEFAULT_MAX_SCORE, parseMaxScore } from '../lib/marks';
+import { checkScoreSheet } from '../lib/scoreSheet';
 
 type ScoreRow = {
   studentId: string;
@@ -55,6 +57,9 @@ export default function ScoreInput() {
 
   // Saved scores for current class+term (subjectId keyed per studentId)
   const [savedScores, setSavedScores] = useState<Record<string, Record<string, number>>>({});
+
+  // "Out of" mark per subject column (subjectId → input value); 100 until changed or loaded.
+  const [maxInputs, setMaxInputs] = useState<Record<string, string>>({});
 
   // Save state
   const [saving, setSaving] = useState(false);
@@ -126,6 +131,7 @@ export default function ScoreInput() {
       setSubjects(subjectList);
       setRows(studentList.map((s) => ({ studentId: s.id, studentName: s.name, scores: {} })));
       setSavedScores({});
+      setMaxInputs({});
       setSubjectsLoading(false);
     },
     [isAdmin, userId]
@@ -162,19 +168,26 @@ export default function ScoreInput() {
 
     const { data } = await supabase
       .from('scores')
-      .select('student_id, subject_id, score')
+      .select('student_id, subject_id, score, max_score')
       .in('student_id', studentIds)
       .eq('term', term)
       .eq('year', year)
       .eq('assessment', DEFAULT_ASSESSMENT);
 
-    // Build map: studentId → subjectId → score
+    // Build map: studentId → subjectId → score, and each subject's saved out-of mark
     const map: Record<string, Record<string, number>> = {};
+    const maxes: Record<string, string> = {};
     for (const s of data ?? []) {
       if (!map[s.student_id]) map[s.student_id] = {};
-      map[s.student_id][s.subject_id] = s.score;
+      map[s.student_id][s.subject_id] = Number(s.score);
+      // A column shares one out-of mark; if older rows ever differ, start from the highest.
+      const max = Number(s.max_score);
+      if (!(s.subject_id in maxes) || max > Number(maxes[s.subject_id])) {
+        maxes[s.subject_id] = String(max);
+      }
     }
     setSavedScores(map);
+    setMaxInputs(maxes);
 
     // Pre-fill rows with saved scores (as string values for the inputs)
     setRows((prev) =>
@@ -198,41 +211,46 @@ export default function ScoreInput() {
     );
   }
 
+  // ── Out-of marks and mark checks (live, so invalid cells show straight away) ─
+  const maxValue = useCallback(
+    (subjectId: string) => maxInputs[subjectId] ?? String(DEFAULT_MAX_SCORE),
+    [maxInputs]
+  );
+  const sheet = useMemo(
+    () =>
+      checkScoreSheet(
+        subjects,
+        rows,
+        Object.fromEntries(subjects.map((sub) => [sub.id, maxValue(sub.id)])),
+        savedScores
+      ),
+    [subjects, rows, maxValue, savedScores]
+  );
+
+  function setMaxInput(subjectId: string, value: string) {
+    setMaxInputs((prev) => ({ ...prev, [subjectId]: value }));
+  }
+
   // ── Save scores (upsert) ──────────────────────────────────────────────────
   async function handleSave() {
     setSaveError('');
     setSaving(true);
     setHighlightMissing(false);
 
-    const toUpsert: {
-      student_id: string;
-      subject_id: string;
-      score: number;
-      term: string;
-      year: string;
-      assessment: string;
-      teacher_id: string;
-      school_id: string | null;
-    }[] = [];
-
-    for (const row of rows) {
-      for (const sub of subjects) {
-        const val = row.scores[sub.id] ?? '';
-        const num = parseFloat(val);
-        if (val !== '' && !isNaN(num) && num >= 0 && num <= 100) {
-          toUpsert.push({
-            student_id: row.studentId,
-            subject_id: sub.id,
-            score: num,
-            term: selectedTerm,
-            year: selectedYear,
-            assessment: DEFAULT_ASSESSMENT,
-            teacher_id: user!.id,
-            school_id: schoolId,
-          });
-        }
-      }
+    if (sheet.errors.length > 0) {
+      setSaveError(['Nothing was saved. Please fix:', ...sheet.errors].join('\n'));
+      setSaving(false);
+      return;
     }
+
+    const toUpsert = sheet.entries.map((entry) => ({
+      ...entry,
+      term: selectedTerm,
+      year: selectedYear,
+      assessment: DEFAULT_ASSESSMENT,
+      teacher_id: user!.id,
+      school_id: schoolId,
+    }));
 
     if (toUpsert.length === 0) {
       setSaveError('Please enter at least one score before saving.');
@@ -264,11 +282,7 @@ export default function ScoreInput() {
     // Compute missing scores after save
     const missing: MissingEntry[] = rows
       .map((row) => {
-        const missingSubjects = subjects.filter((sub) => {
-          const val = row.scores[sub.id] ?? '';
-          const num = parseFloat(val);
-          return val === '' || isNaN(num) || num < 0 || num > 100;
-        });
+        const missingSubjects = subjects.filter((sub) => (row.scores[sub.id] ?? '').trim() === '');
         return {
           studentId: row.studentId,
           studentName: row.studentName,
@@ -560,7 +574,9 @@ export default function ScoreInput() {
       {saveError && (
         <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4">
           <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-          <p className="text-sm text-red-700">{saveError}</p>
+          <p role="alert" className="text-sm text-red-700 whitespace-pre-line">
+            {saveError}
+          </p>
         </div>
       )}
 
@@ -653,6 +669,23 @@ export default function ScoreInput() {
                       className="text-center px-3 py-3.5 font-semibold text-slate-700 min-w-28"
                     >
                       {sub.name}
+                      <label className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-normal text-slate-500">
+                        out of
+                        <input
+                          type="number"
+                          min="1"
+                          step="0.5"
+                          value={maxValue(sub.id)}
+                          onChange={(e) => setMaxInput(sub.id, e.target.value)}
+                          aria-label={`${sub.name} out of`}
+                          aria-invalid={sheet.invalidMaxes[sub.id] ?? false}
+                          className={`w-14 text-center border rounded-md px-1 py-0.5 text-xs focus:outline-none focus:ring-2 ${
+                            sheet.invalidMaxes[sub.id]
+                              ? 'border-red-400 bg-red-50 focus:ring-red-400'
+                              : 'border-slate-200 bg-white focus:ring-blue-500'
+                          }`}
+                        />
+                      </label>
                     </th>
                   ))}
                   <th className="px-3 py-3.5 w-16" />
@@ -703,22 +736,27 @@ export default function ScoreInput() {
                     {subjects.map((sub) => {
                       const missing = isMissingCell(row.studentId, sub.id);
                       const saved = isSavedCell(row.studentId, sub.id);
+                      const invalid = sheet.invalidCells[row.studentId]?.[sub.id] ?? false;
                       return (
                         <td key={sub.id} className="px-3 py-3 text-center">
                           <input
                             type="number"
                             min="0"
-                            max="100"
+                            max={parseMaxScore(maxValue(sub.id)) ?? undefined}
                             step="0.5"
                             value={row.scores[sub.id] ?? ''}
                             onChange={(e) => setScore(row.studentId, sub.id, e.target.value)}
                             placeholder="—"
+                            aria-label={`${row.studentName}, ${sub.name}`}
+                            aria-invalid={invalid}
                             className={`w-20 text-center border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-colors ${
-                              missing
-                                ? 'border-amber-300 bg-amber-50 focus:ring-amber-400'
-                                : saved
-                                  ? 'border-blue-200 bg-blue-50 focus:ring-blue-500'
-                                  : 'border-slate-200 bg-white focus:ring-blue-500'
+                              invalid
+                                ? 'border-red-400 bg-red-50 focus:ring-red-400'
+                                : missing
+                                  ? 'border-amber-300 bg-amber-50 focus:ring-amber-400'
+                                  : saved
+                                    ? 'border-blue-200 bg-blue-50 focus:ring-blue-500'
+                                    : 'border-slate-200 bg-white focus:ring-blue-500'
                             }`}
                           />
                         </td>

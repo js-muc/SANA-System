@@ -1,4 +1,5 @@
 import type { Score } from './supabase';
+import { average, round1, scorePercent } from './marks';
 
 // ── CBC Sub-level system (screenshot 1) ──────────────────────────────────────
 // Major Level | Sub-Level | Descriptor           | % Range  | Points
@@ -84,12 +85,17 @@ export const CBC_SUB_LEVELS: SubLevelInfo[] = [
   },
 ];
 
-/** Returns the full sub-level info for a given score (0-100) */
-export function getSubLevelInfo(score: number): SubLevelInfo {
+/**
+ * Returns the full sub-level info for a percentage (0-100).
+ * Each band starts at its minScore and runs up to the next band, so a
+ * percentage between the whole-number ranges (e.g. 89.5) gets the lower band
+ * instead of falling through to BE2.
+ */
+export function getSubLevelInfo(percent: number): SubLevelInfo {
   for (const sl of CBC_SUB_LEVELS) {
-    if (score >= sl.minScore && score <= sl.maxScore) return sl;
+    if (percent >= sl.minScore) return sl;
   }
-  // score = 0 → treat as BE2
+  // below 1% → treat as BE2
   return CBC_SUB_LEVELS[CBC_SUB_LEVELS.length - 1];
 }
 
@@ -141,7 +147,9 @@ export function getKeyCompetency(subjectName: string, subLevel: CBCSubLevel): st
 export type SubjectPerformance = {
   subjectId: string;
   subjectName: string;
+  /** Each assessment's mark as a percentage, oldest first. */
   scores: number[];
+  /** Average of those percentages. */
   average: number;
   trend: 'improving' | 'stable' | 'declining';
   cbcLevel: CBCLevel;
@@ -151,6 +159,7 @@ export type SubjectPerformance = {
 
 export type StudentRisk = {
   studentId: string;
+  /** Average percentage over all the learner's marks. */
   overallAverage: number;
   totalPoints: number;
   riskLevel: RiskLevel;
@@ -182,7 +191,7 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
     if (!subjectMap.has(s.subject_id)) {
       subjectMap.set(s.subject_id, { name, scores: [] });
     }
-    subjectMap.get(s.subject_id)!.scores.push({ score: s.score, date: s.created_at });
+    subjectMap.get(s.subject_id)!.scores.push({ score: scorePercent(s), date: s.created_at });
   }
 
   const subjectPerformances: SubjectPerformance[] = [];
@@ -191,8 +200,7 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
     const vals = sorted.map((s) => s.score);
-    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-    const roundedAvg = Math.round(avg * 10) / 10;
+    const roundedAvg = round1(average(vals));
     const subInfo = getSubLevelInfo(roundedAvg);
     subjectPerformances.push({
       subjectId,
@@ -206,11 +214,9 @@ export function analyzeStudent(studentId: string, scores: Score[]): StudentRisk 
     });
   }
 
-  const allScoreValues = studentScores.map((s) => s.score);
-  const overallAverage =
-    allScoreValues.length > 0
-      ? Math.round((allScoreValues.reduce((a, b) => a + b, 0) / allScoreValues.length) * 10) / 10
-      : 0;
+  // Kept as the average over every mark (not of the subject averages), so results
+  // are unchanged for marks out of 100 when subjects have different numbers of marks.
+  const overallAverage = round1(average(studentScores.map(scorePercent)));
 
   const totalPoints = subjectPerformances.reduce((acc, sp) => acc + sp.points, 0);
   const overallSubInfo = getSubLevelInfo(overallAverage);

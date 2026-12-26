@@ -18,12 +18,16 @@ type AuthContextType = {
   profile: Profile | null;
   school: School | null;
   loading: boolean;
+  isPasswordRecovery: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   signOutIdle: () => Promise<void>;
   /** True after an automatic sign-out, until someone signs in again. */
   idleSignedOut: boolean;
   refreshProfile: () => Promise<void>;
+  resetPasswordForEmail: (email: string) => Promise<{ error: string | null }>;
+  updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
+  clearPasswordRecovery: () => void;
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -34,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [school, setSchool] = useState<School | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [idleSignedOut, setIdleSignedOut] = useState(false);
   const signingOut = useRef(false);
 
@@ -42,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setProfile(null);
     setSchool(null);
+    setIsPasswordRecovery(false);
     setLoading(false);
     setIdleSignedOut(reason === 'idle');
   }, []);
@@ -137,9 +143,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     function subscribe() {
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, session) => {
+      } = supabase.auth.onAuthStateChange((event, session) => {
         // Signing out can refresh the token first, which must not bring the user back.
         if (session && signingOut.current) return;
+
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsPasswordRecovery(true);
+        } else if (event === 'SIGNED_OUT') {
+          setIsPasswordRecovery(false);
+        }
 
         setSession(session);
         setUser(session?.user ?? null);
@@ -189,6 +201,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user) await loadProfile(user.id);
   }
 
+  async function resetPasswordForEmail(email: string): Promise<{ error: string | null }> {
+    const redirectTo = `${window.location.origin}/reset-password`;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) return { error: error.message };
+    return { error: null };
+  }
+
+  async function updatePassword(newPassword: string): Promise<{ error: string | null }> {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { error: error.message };
+    setIsPasswordRecovery(false);
+    return { error: null };
+  }
+
+  function clearPasswordRecovery() {
+    setIsPasswordRecovery(false);
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -197,11 +227,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         school,
         loading,
+        isPasswordRecovery,
         signIn,
         signOut,
         signOutIdle,
         idleSignedOut,
         refreshProfile,
+        resetPasswordForEmail,
+        updatePassword,
+        clearPasswordRecovery,
       }}
     >
       {children}

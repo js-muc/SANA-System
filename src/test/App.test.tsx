@@ -16,6 +16,7 @@ describe('Route Guards', () => {
       user: { id: '123' } as any,
       profile: null,
       loading: false,
+      isPasswordRecovery: false,
       session: null,
       school: null,
       signIn: vi.fn(),
@@ -23,6 +24,9 @@ describe('Route Guards', () => {
       refreshProfile: vi.fn(),
       signOutIdle: vi.fn(),
       idleSignedOut: false,
+      resetPasswordForEmail: vi.fn(),
+      updatePassword: vi.fn(),
+      clearPasswordRecovery: vi.fn(),
     });
 
     // Act: Render the SuperAdminRoute with a fake child
@@ -44,11 +48,15 @@ describe('PublicRoute', () => {
   const baseAuth = {
     session: null,
     school: null,
+    isPasswordRecovery: false,
     signIn: vi.fn(),
     refreshProfile: vi.fn(),
     signOut: vi.fn(),
     signOutIdle: vi.fn(),
     idleSignedOut: false,
+    resetPasswordForEmail: vi.fn(),
+    updatePassword: vi.fn(),
+    clearPasswordRecovery: vi.fn(),
   };
 
   it('renders login (no redirect loop) when user exists but profile has not loaded', () => {

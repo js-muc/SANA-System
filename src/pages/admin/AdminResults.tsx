@@ -3,6 +3,7 @@ import { BarChart2, Filter, Search, X, TrendingUp, FileText, BookOpen } from 'lu
 import { supabase } from '../../lib/supabase';
 import type { Score, Profile, Class, Subject, Level } from '../../lib/supabase';
 import { getCBCColor, getCBCLevel, getCBCSubLevel } from '../../lib/riskEngine';
+import { formatMark, round1, scorePercent } from '../../lib/marks';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   BarChart,
@@ -163,11 +164,11 @@ export default function AdminResults() {
 
   const summary = useMemo(() => {
     if (filtered.length === 0) return { avg: 0, highest: 0, lowest: 0 };
-    const vals = filtered.map((s) => s.score);
+    const vals = filtered.map(scorePercent);
     return {
       avg: Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10,
-      highest: Math.max(...vals),
-      lowest: Math.min(...vals),
+      highest: round1(Math.max(...vals)),
+      lowest: round1(Math.min(...vals)),
     };
   }, [filtered]);
 
@@ -177,7 +178,7 @@ export default function AdminResults() {
     for (const s of filtered) {
       const name = (s as any).subject?.name ?? 'Unknown';
       if (!map.has(name)) map.set(name, { name, total: 0, count: 0 });
-      map.get(name)!.total += s.score;
+      map.get(name)!.total += scorePercent(s);
       map.get(name)!.count += 1;
     }
     return Array.from(map.values())
@@ -481,7 +482,8 @@ export default function AdminResults() {
               const classLevel = studentClass?.level_id
                 ? levelMap.get(studentClass.level_id)
                 : null;
-              const cbcLevel = getCBCLevel(s.score);
+              const percent = scorePercent(s);
+              const cbcLevel = getCBCLevel(percent);
               return (
                 <div
                   key={s.id}
@@ -510,16 +512,16 @@ export default function AdminResults() {
                   </div>
                   <div className="col-span-1 text-center">
                     <span
-                      className={`text-sm font-bold ${s.score >= 58 ? 'text-emerald-600' : s.score >= 41 ? 'text-amber-600' : 'text-red-600'}`}
+                      className={`text-sm font-bold ${percent >= 58 ? 'text-emerald-600' : percent >= 41 ? 'text-amber-600' : 'text-red-600'}`}
                     >
-                      {s.score}%
+                      {formatMark(s)}
                     </span>
                   </div>
                   <div className="col-span-1 flex justify-center">
                     <span
                       className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${getCBCColor(cbcLevel)}`}
                     >
-                      {getCBCSubLevel(s.score)}
+                      {getCBCSubLevel(percent)}
                     </span>
                   </div>
                   <div className="col-span-1 text-xs text-slate-500 text-center">{s.term}</div>
