@@ -21,6 +21,8 @@ function mockAuth(overrides: Partial<ReturnType<typeof AuthContext.useAuth>> = {
     signIn: vi.fn().mockResolvedValue({ error: null }),
     refreshProfile: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn().mockResolvedValue(undefined),
+    signOutIdle: vi.fn().mockResolvedValue(undefined),
+    idleSignedOut: false,
     resetPasswordForEmail: vi.fn().mockResolvedValue({ error: null }),
     updatePassword: vi.fn().mockResolvedValue({ error: null }),
     clearPasswordRecovery: vi.fn(),

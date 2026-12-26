@@ -1,8 +1,16 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Profile, School } from '../lib/supabase';
+import {
+  announceSignOut,
+  clearLastActivity,
+  isIdleExpired,
+  saveLastActivity,
+  SIGNED_OUT_KEY,
+  type SignOutReason,
+} from '../lib/idleTimeout';
 
 type AuthContextType = {
   user: User | null;
@@ -13,6 +21,9 @@ type AuthContextType = {
   isPasswordRecovery: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  signOutIdle: () => Promise<void>;
+  /** True after an automatic sign-out, until someone signs in again. */
+  idleSignedOut: boolean;
   refreshProfile: () => Promise<void>;
   resetPasswordForEmail: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
@@ -28,6 +39,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [school, setSchool] = useState<School | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [idleSignedOut, setIdleSignedOut] = useState(false);
+  const signingOut = useRef(false);
+
+  const showSignedOut = useCallback((reason: SignOutReason) => {
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+    setSchool(null);
+    setIsPasswordRecovery(false);
+    setLoading(false);
+    setIdleSignedOut(reason === 'idle');
+  }, []);
+
+  const endSession = useCallback(
+    async (reason: SignOutReason) => {
+      // Hide the data first, so a slow network can't leave it on screen.
+      signingOut.current = true;
+      showSignedOut(reason);
+      announceSignOut(reason);
+      try {
+        await supabase.auth.signOut({ scope: 'local' });
+      } catch {
+        // session already gone server-side
+      }
+      signingOut.current = false;
+    },
+    [showSignedOut]
+  );
+
+  const signOut = useCallback(() => endSession('manual'), [endSession]);
+  const signOutIdle = useCallback(() => endSession('idle'), [endSession]);
 
   async function loadProfile(userId: string) {
     try {
@@ -65,8 +107,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    // 1. Initial session check
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    let cancelled = false;
+    let unsubscribe = () => {};
+
+    async function start() {
+      // 1. Initial session check
+      const expired = isIdleExpired();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (cancelled) return;
+
+      // Left idle too long, e.g. the tab was closed: sign out before loading any data.
+      if (session && expired) {
+        // Not awaited, so a slow network can't hold up the login page.
+        void endSession('idle');
+        subscribe();
+        return;
+      }
+
+      if (!session) clearLastActivity();
+      subscribe();
       setSession(session);
       setUser(session?.user ?? null);
 
@@ -76,37 +137,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setLoading(false);
-    });
+    }
 
     // 2. Auth state change listener
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setIsPasswordRecovery(true);
-      } else if (event === 'SIGNED_OUT') {
-        setIsPasswordRecovery(false);
-      }
+    function subscribe() {
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((event, session) => {
+        // Signing out can refresh the token first, which must not bring the user back.
+        if (session && signingOut.current) return;
 
-      setSession(session);
-      setUser(session?.user ?? null);
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsPasswordRecovery(true);
+        } else if (event === 'SIGNED_OUT') {
+          setIsPasswordRecovery(false);
+        }
 
-      if (session?.user) {
-        (async () => {
-          await loadProfile(session.user.id);
+        setSession(session);
+        setUser(session?.user ?? null);
+
+        if (session?.user) {
+          setIdleSignedOut(false);
+          (async () => {
+            await loadProfile(session.user.id);
+            setLoading(false);
+          })();
+        } else {
+          signingOut.current = false;
+          clearLastActivity();
+          setProfile(null);
+          setSchool(null);
           setLoading(false);
-        })();
-      } else {
-        setProfile(null);
-        setSchool(null);
-        setLoading(false);
-      }
-    });
+        }
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    }
 
-    return () => subscription.unsubscribe();
-  }, []);
+    // 3. Another tab signed out. It has ended the shared session, so only this tab's view is left.
+    function handleStorage(event: StorageEvent) {
+      if (event.key === SIGNED_OUT_KEY && event.newValue) {
+        showSignedOut(event.newValue.startsWith('idle') ? 'idle' : 'manual');
+      }
+    }
+
+    start();
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [endSession, showSignedOut]);
 
   async function signIn(email: string, password: string): Promise<{ error: string | null }> {
+    // Set before signing in: the timer starts as soon as Supabase reports the new session.
+    saveLastActivity(Date.now());
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
     return { error: null };
@@ -114,19 +199,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function refreshProfile() {
     if (user) await loadProfile(user.id);
-  }
-
-  async function signOut() {
-    try {
-      await supabase.auth.signOut({ scope: 'local' });
-    } catch {
-      // session already gone server-side
-    }
-    setUser(null);
-    setSession(null);
-    setProfile(null);
-    setSchool(null);
-    setIsPasswordRecovery(false);
   }
 
   async function resetPasswordForEmail(email: string): Promise<{ error: string | null }> {
@@ -158,6 +230,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isPasswordRecovery,
         signIn,
         signOut,
+        signOutIdle,
+        idleSignedOut,
         refreshProfile,
         resetPasswordForEmail,
         updatePassword,
