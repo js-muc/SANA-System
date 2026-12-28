@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Brain, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { IDLE_SIGN_OUT_MESSAGE } from '../lib/idleTimeout';
 
 export default function Login() {
-  const { signIn } = useAuth();
+  const { signIn, idleSignedOut } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -40,6 +41,15 @@ export default function Login() {
           <h1 className="text-3xl font-bold text-white tracking-tight">SANA OS</h1>
           <p className="text-slate-400 mt-1 text-sm">Smart Adaptive Neural Academy System</p>
         </div>
+
+        {idleSignedOut && (
+          <p
+            role="status"
+            className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mb-4 text-sm text-amber-400 text-center"
+          >
+            {IDLE_SIGN_OUT_MESSAGE}
+          </p>
+        )}
 
         {/* Card */}
         <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-8 shadow-2xl">
