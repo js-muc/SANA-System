@@ -109,6 +109,18 @@ export function getCBCSubLevel(score: number): CBCSubLevel {
   return getSubLevelInfo(score).subLevel;
 }
 
+/**
+ * Badge colour for a sub-level: below expectation is red, approaching is
+ * yellow, meeting and exceeding are neutral.
+ */
+export type LevelTone = 'red' | 'yellow' | 'neutral';
+
+export function levelTone(subLevel: CBCSubLevel): LevelTone {
+  if (subLevel.startsWith('BE')) return 'red';
+  if (subLevel.startsWith('AE')) return 'yellow';
+  return 'neutral';
+}
+
 /** Returns points (1-8) from score */
 export function getCBCPoints(score: number): number {
   return getSubLevelInfo(score).points;

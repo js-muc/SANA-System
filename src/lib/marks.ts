@@ -65,3 +65,12 @@ export function formatMark(row: { score: number; max_score?: number | null }): s
   const max = Number(row.max_score ?? DEFAULT_MAX_SCORE);
   return max === DEFAULT_MAX_SCORE ? `${row.score}%` : `${row.score}/${max}`;
 }
+
+/**
+ * The % for a mark typed into a box, or null when the box is empty, the mark
+ * is invalid, or the out-of mark itself is not valid.
+ */
+export function typedPercent(value: string, max: number | null): number | null {
+  if (max === null || value.trim() === '' || markError(value, max) !== null) return null;
+  return toPercent(Number(value), max);
+}

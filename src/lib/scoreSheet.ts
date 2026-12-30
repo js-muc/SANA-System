@@ -98,3 +98,85 @@ function lowerThanSaved(subject: string, max: number, student: string, score: nu
     `Change that mark first, or keep ${subject} out of ${score} or more.`
   );
 }
+
+// ── One subject column, saved as you type ────────────────────────────────────
+
+export type SavedMark = { score: number; max: number };
+
+export type ColumnRow = {
+  studentId: string;
+  studentName: string;
+  /** What is in the learner's box right now; '' means no mark (absent). */
+  value: string;
+};
+
+export type SubjectSavePlan = {
+  /** Why nothing in the column can be saved right now, or null. */
+  blocked: string | null;
+  /** studentId → what is wrong with that learner's mark. Never saved. */
+  invalid: Record<string, string>;
+  /** Rows to upsert: new or changed marks, and saved marks that need the new out-of mark. */
+  upserts: SheetEntry[];
+  /** Learners whose saved mark was cleared; their score row is deleted. */
+  deletes: string[];
+};
+
+/**
+ * Works out what autosave should write for one subject column, compared with
+ * what is already saved.
+ *
+ * - An empty box saves nothing; if the learner had a saved mark, it is deleted.
+ * - A mark that is not a number, below 0 or above the out-of mark is never
+ *   saved, but the rest of the column still is.
+ * - Every saved mark is kept on the column's out-of mark, so changing it
+ *   re-saves the column.
+ * - The out-of mark can't go below a saved mark that is still in its box:
+ *   while it does, nothing in the column is saved.
+ */
+export function planSubjectSave(
+  subject: SheetSubject,
+  rows: ColumnRow[],
+  maxInput: string,
+  saved: Record<string, SavedMark>
+): SubjectSavePlan {
+  const plan: SubjectSavePlan = { blocked: null, invalid: {}, upserts: [], deletes: [] };
+
+  const max = parseMaxScore(maxInput);
+  if (max === null) {
+    plan.blocked = `${subject.name}: the "out of" mark must be a number above 0.`;
+    return plan;
+  }
+
+  for (const row of rows) {
+    const value = row.value.trim();
+    const prev = saved[row.studentId];
+
+    if (value === '') {
+      if (prev) plan.deletes.push(row.studentId);
+      continue;
+    }
+
+    const error = markError(value, max);
+    if (error) {
+      plan.invalid[row.studentId] = error;
+      if (prev && prev.score > max) {
+        plan.blocked ??= lowerThanSaved(subject.name, max, row.studentName, prev.score);
+      } else if (prev && prev.max !== max) {
+        // Keep the saved mark on the column's out-of mark until the box is fixed.
+        plan.upserts.push(entry(row.studentId, subject.id, prev.score, max));
+      }
+      continue;
+    }
+
+    const score = Number(value);
+    if (!prev || prev.score !== score || prev.max !== max) {
+      plan.upserts.push(entry(row.studentId, subject.id, score, max));
+    }
+  }
+
+  if (plan.blocked) {
+    plan.upserts = [];
+    plan.deletes = [];
+  }
+  return plan;
+}
