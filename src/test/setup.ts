@@ -12,6 +12,8 @@ vi.mock('@supabase/supabase-js', () => ({
         .mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
       signInWithPassword: vi.fn(),
       signOut: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      updateUser: vi.fn(),
     },
     from: vi.fn(() => ({
       select: vi.fn().mockResolvedValue({ data: [], error: null }),
