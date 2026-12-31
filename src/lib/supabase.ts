@@ -69,6 +69,26 @@ export type Student = {
   class?: Class;
 };
 
+export const GUARDIAN_RELATIONSHIPS = ['Mother', 'Father', 'Guardian', 'Other'] as const;
+export type GuardianRelationship = (typeof GUARDIAN_RELATIONSHIPS)[number];
+
+/** A learner's parent or guardian. A learner has at most 2, and at most 1 primary. */
+export type Guardian = {
+  id: string;
+  school_id: string;
+  student_id: string;
+  name: string;
+  relationship: GuardianRelationship | null;
+  /** Always +2547XXXXXXXX or +2541XXXXXXXX. */
+  phone: string;
+  phone_alt: string | null;
+  email: string | null;
+  /** False when the school has been asked to stop messaging this guardian. */
+  can_message: boolean;
+  is_primary: boolean;
+  created_at: string;
+};
+
 export type Score = {
   id: string;
   student_id: string;
