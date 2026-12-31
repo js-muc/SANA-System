@@ -27,6 +27,7 @@ import type { Student, Score } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { analyzeStudent, getRiskColor, getCBCColor } from '../lib/riskEngine';
 import { formatMark } from '../lib/marks';
+import GuardiansSection from '../components/GuardiansSection';
 import type { SubjectPerformance } from '../lib/riskEngine';
 
 const RISK_LABELS = { safe: 'Safe', 'at-risk': 'At Risk', critical: 'Critical' };
@@ -143,6 +144,9 @@ export default function StudentProfile() {
           </div>
         </div>
       </div>
+
+      {/* Parents / guardians: admins edit, the learner's teacher views */}
+      <GuardiansSection studentId={student.id} schoolId={student.school_id} canEdit={isAdmin} />
 
       {/* AI Insights */}
       <div className={`rounded-2xl border p-5 mb-5 ${colors.bg} ${colors.border}`}>

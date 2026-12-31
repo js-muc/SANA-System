@@ -17,6 +17,7 @@ import {
   Building2,
   TrendingUp,
   Trophy,
+  Mail,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -32,6 +33,7 @@ const adminOverviewNav = [
   { to: '/students', icon: Users, label: 'All Students' },
   { to: '/admin/results', icon: BarChart2, label: 'Results' },
   { to: '/admin/teachers', icon: UserCog, label: 'Teachers' },
+  { to: '/admin/messages', icon: Mail, label: 'Message parents' },
 ];
 
 const adminToolsNav = [

@@ -57,6 +57,9 @@ If the function returns a "not defined" error for SUPABASE_SERVICE_ROLE_KEY, set
 
 bash
 npx supabase secrets set SUPABASE_SERVICE_ROLE_KEY=<service_role_key> --project-ref litkuzaikgcrefbetxci
+Also deploy `send-guardian-email` (parent emails). Before the first deploy, set its secrets:
+see "Parent emails (send-guardian-email)" below.
+
 Step 3 — Deploy Frontend
 bash
 npm ci
@@ -76,10 +79,81 @@ Post-deploy verification (smoke test)
 □ Admin cannot create another admin via create-account function (403)
 □ Admin Classes level dropdown is populated for a school with levels
 □ Admin Levels saves subject assignments without error
+## Parent emails (send-guardian-email)
+
+The "Message parents" page calls the `send-guardian-email` Edge Function, which sends
+through [Resend](https://resend.com). Replace every `<placeholder>`; never commit real values.
+
+### Secrets
+
+| Secret | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | API key from Resend → API Keys (sending access is enough) |
+| `EMAIL_FROM` | Sender, e.g. `SANA <onboarding@resend.dev>` until a domain is verified |
+| `MAX_RECIPIENTS` | Optional. Most emails one send may go to. Default 90 (Resend free plan: 100 a day) |
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase.
+
+```bash
+npx supabase secrets set \
+  RESEND_API_KEY=<resend_api_key> \
+  EMAIL_FROM="SANA <onboarding@resend.dev>" \
+  MAX_RECIPIENTS=90 \
+  --project-ref <project-ref>
+
+npx supabase secrets list --project-ref <project-ref>   # shows names and digests only
+```
+
+To keep the key out of your shell history, put the three lines in
+`supabase/.env.secrets.local` instead (ignored by git through `*.local`; check with
+`git check-ignore supabase/.env.secrets.local`) and run:
+
+```bash
+npx supabase secrets set --env-file supabase/.env.secrets.local --project-ref <project-ref>
+```
+
+### Deploy
+
+Apply migrations first (`message_log` is in `supabase/migrations`), then:
+
+```bash
+npx supabase functions deploy send-guardian-email --project-ref <project-ref>
+```
+
+### Test mode
+
+With `EMAIL_FROM` on `onboarding@resend.dev`, Resend only delivers to the email of the Resend
+account owner. Emails to anyone else fail, and the page shows: "Resend is in test mode: it can
+only send to the account owner's email until a domain is verified." This is expected until
+launch.
+
+### At launch: switch to a verified domain
+
+1. In Resend → Domains, add `<your-domain>` and add the DNS records it shows. Wait until it
+   shows **Verified**.
+2. Change the sender. No code change is needed:
+
+   ```bash
+   npx supabase secrets set EMAIL_FROM="<School or product name> <noreply@<your-domain>>" \
+     --project-ref <project-ref>
+   ```
+
+3. The function reads its secrets on every request, so no redeploy should be needed. If the
+   old sender still appears after a minute, redeploy the function.
+4. Send a test message to a class with a couple of real guardians and check it arrives.
+
+### Smoke test
+
+□ Admin → Message parents → Review & send shows "This will go to N parents…"
+□ Send to one learner whose guardian is the Resend account owner's email: it arrives, with the
+  footer naming the school
+□ A teacher calling the function gets 403
+□ The message appears under "Past messages"
+
 Rollback notes
 Frontend: redeploy previous build.
 
-Edge Function: npx supabase functions deploy create-account from a previous commit.
+Edge Function: npx supabase functions deploy create-account (or send-guardian-email) from a previous commit.
 
 Migrations: do not delete. Write a new forward migration to reverse the change.
 

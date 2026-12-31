@@ -19,6 +19,7 @@ import AdminLevels from './pages/admin/AdminLevels';
 import AdminClasses from './pages/admin/AdminClasses';
 import AdminResults from './pages/admin/AdminResults';
 import AdminTeachers from './pages/admin/AdminTeachers';
+import MessageParents from './pages/admin/MessageParents';
 import SuperAdminDashboard from './pages/superadmin/SuperAdminDashboard';
 
 export function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -125,6 +126,14 @@ export function ProtectedRoutes() {
           element={
             <AdminRoute>
               <AdminTeachers />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/messages"
+          element={
+            <AdminRoute>
+              <MessageParents />
             </AdminRoute>
           }
         />
